@@ -66,35 +66,26 @@ Crewlyze ingests data with zero manual configuration:
 
 ---
 
-## 🤖 3. The 7-Agent Autonomous Pipeline
+## 🤖 3. The 5-Stage Agentic BI Orchestrator
 
-Crewlyze delegates dataset processing across a coordinated 7-agent swarm:
+Crewlyze pairs **3 specialized CrewAI agents** with **deterministic Python quant and visualization engines** inside [`workflows/orchestrator.py`](workflows/orchestrator.py):
 
-1. 🧹 **Data Quality & Profiling Agent (`agents/cleaner.py`)**:
-   - Removes duplicate rows and evaluates missing value densities (>60% threshold column pruning).
-   - Automatically imputes missing numbers (mean/median) and categoricals.
+1. 🧹 **Clean & Profile (Deterministic Python)**:
+   - Standardizes dates, currency, percentages, and booleans via `auto_coerce_types()`, removes duplicates, and detects ID columns.
    - Generates a side-by-side **Data Cleaning Diff Summary**.
 
-2. 🔗 **Relationship & Correlation Analyst (`agents/relation.py`)**:
-   - Direct execution visualization engine computes Pearson and Spearman correlation matrices.
-   - Identifies non-linear connections between columns without stalling the pipeline.
+2. 🧭 **Semantic Modeler & Assumptions (`agents/modeler.py`)**:
+   - Classifies columns (`metric`, `dimension`, `datetime`, `identifier`), excludes IDs from aggregation, and establishes explicit working assumptions on the cleaned dataset.
+   - Allows overriding `primary_kpi` and re-orchestrating directly in the **Assumptions & Model** tab.
 
-3. 💼 **Senior Business Insights Consultant (`agents/insights.py`)**:
-   - Synthesizes findings into McKinsey-style consulting pillars.
-   - Outputs structured **Observation ➔ Business Implication ➔ Actionable Strategy** cards with risk alerts.
+3. ⚡ **Deterministic Quant Engine (Pure Python)**:
+   - Computes KPI summary stats, non-ID correlations, segment breakdowns, 1.5× IQR outlier audits, and temporal trends in `<1s`.
 
-4. 🎨 **Interactive Visualizer (`agents/visualizer.py`)**:
-   - Creates publication-grade, styled Matplotlib and Seaborn charts embedded directly in reports.
-   - Powers the interactive Plotly visual dashboard with zoom, pan, and hover tooltips.
+4. 📊 **BI Visualization Architect (`agents/visualizer.py`)**:
+   - Designs KPI Scorecards and structured Plotly dashboard specifications compiled safely without `exec()`, supporting live dimension slicing via **Slicers**.
 
-5. 🤖 **Predictive Auto-ML Specialist (`agents/predictive.py`)**:
-   - Trains automated regression and classification heuristics to identify key growth drivers and feature importances.
-
-6. 🚨 **Anomaly & Risk Auditor (`agents/anomaly.py`)**:
-   - Evaluates IQR distributions and Z-scores to flag statistical outliers, operational anomalies, and data drift.
-
-7. 📈 **Temporal Trend Analyst (`agents/trend.py`)**:
-   - Analyzes date and period sequences to compute directional momentum vectors and rolling growth velocity.
+5. 💼 **Executive Decisions & Alerts (`agents/insights.py`)**:
+   - Synthesizes findings into concrete business actions and evaluates threshold alert rules for Slack, Discord, Email, and Webhook dispatch.
 
 ---
 

@@ -9,8 +9,8 @@
 </h1>
 
 <p align="center">
-  <strong style="font-size: 1.4rem; color: #a78bfa;">The Premier Autonomous Multi-Agent Business Intelligence & Data Science Platform</strong><br />
-  <em>Transforming raw CSV, Excel, and SQLite datasets into C-suite executive PDF reports, custom interactive visualizations, and strategic business intelligence in seconds.</em>
+  <strong style="font-size: 1.4rem; color: #a78bfa;">Assumption-Driven Agentic BI &amp; Automation Platform</strong><br />
+  <em>Turn raw CSV, Excel, and SQLite data into semantic models, interactive sliced dashboards, threshold alerts, and C-suite PDF/PPTX reports—locally or with any LLM.</em>
 </p>
 
 <p align="center">
@@ -104,14 +104,14 @@ crewlyze
 
 ## 🌍 Executive Vision & Enterprise ROI
 
-In modern data-driven organizations, the biggest bottleneck is no longer data collection—it is **data interpretation speed**. Data analysts spend 80% of their work hours writing repetitive Pandas cleaning scripts, running correlation matrices, and manually formatting slide decks for executive leadership.
+In modern data-driven organizations, the biggest bottleneck is no longer data collection—it is **data interpretation speed and BI lock-in**. Teams wait days for analysts to clean spreadsheets, build Power BI/Tableau semantic models, slice KPIs, and manually wire threshold alerts.
 
-**Crewlyze** eliminates this friction by deploying an **Autonomous Multi-Agent AI Swarm**. Powered by [CrewAI](https://github.com/joaomdmoura/crewai) and [LiteLLM](https://github.com/BerriAI/litellm), Crewlyze models a collaborative human data science department. Specialized AI agents independently audit data hygiene, map complex non-linear correlations, audit statistical anomalies, forecast temporal trends, train predictive heuristics, formulate C-suite SWOT strategies, and construct interactive dashboards—all in under 3 minutes.
+**Crewlyze** replaces that fragmented workflow with an **Assumption-Driven 3-Agent + Deterministic BI Orchestrator**. Powered by [`workflows/orchestrator.py`](workflows/orchestrator.py), [CrewAI](https://github.com/joaomdmoura/crewai), and [LiteLLM](https://github.com/BerriAI/litellm), Crewlyze cleans data deterministically, establishes an explicit **Semantic Model & Assumptions Contract** on the cleaned data (excluding IDs from aggregation), runs fast Python quant engines, compiles interactive **KPI Scorecards & sliced Plotly dashboards**, and evaluates **automated threshold alerts** for Slack, Discord, Email, and Webhooks.
 
 ### 💰 Compounding Enterprise Value & ROI
-- **⚡ 98% Time Reduction:** Replaces 15–20 hours of manual Exploratory Data Analysis (EDA) with a 3-minute executive audit report.
-- **🔓 Data Democratization:** Non-technical executives can upload raw CSV/Excel/SQLite files and immediately receive actionable business recommendations without typing SQL or Python.
-- **🔒 100% Air-Gapped Privacy:** Connect to **Ollama** (`http://localhost:11434`) to run 100% private, offline data analysis on local hardware with zero external API data transmission.
+- **⚡ 98% Time Reduction:** Replaces 15–20 hours of manual cleaning, modeling, and slide building with a single orchestrated run.
+- **🧭 Explicit, Auditable Assumptions:** Users can inspect and override `primary_kpi`, `time_column`, `excluded_identifiers`, and `SUM`/`AVG` rules directly in the UI.
+- **🔒 100% Air-Gapped Privacy & Hardened SQL:** Connect to **Ollama** (`http://localhost:11434`) for zero-egress local analysis, backed by hardened DuckDB/SQLite read-only guards.
 
 ---
 
@@ -119,14 +119,14 @@ In modern data-driven organizations, the biggest bottleneck is no longer data co
 
 | Feature / Capability | Crewlyze | Traditional BI (Tableau / PowerBI) | ChatGPT / Claude Web | Custom Python Scripts |
 | :--- | :---: | :---: | :---: | :---: |
-| **Autonomous Multi-Agent Pipeline** | ✅ **7 Specialized Agents** | ❌ Manual | ❌ Single-Turn | ❌ Requires Coding |
-| **Real-Time Token Streaming** | ✅ **Built-in (SSE)** | ❌ N/A | ✅ Web Only | ❌ Complex Setup |
-| **Unlimited Custom Viz Engine** | ✅ **Matplotlib/Seaborn (<0.2s)** | ⚠️ Rigid Templates | ⚠️ Basic Code Execution | ⚠️ Manual Scripting |
-| **C-Suite PDF Executive Reports** | ✅ **ReportLab Dynamic PDF** | ⚠️ Manual Export | ❌ Text Only | ❌ Custom Scripting |
+| **Agentic BI Orchestrator** | ✅ **3 Focused Agents + Quant Engine** | ❌ Manual | ❌ Single-Turn | ❌ Requires Coding |
+| **Cleaned-Data Semantic Assumptions** | ✅ **Explicit JSON + Live Override** | ⚠️ Manual Modeling | ❌ Implicit / Guessed | ❌ Manual |
+| **Interactive BI Slicers & KPI Cards** | ✅ **Live Dimension Cross-Filtering** | ✅ Built-in | ❌ Static | ⚠️ Manual |
+| **C-Suite PDF & PPTX Reports** | ✅ **ReportLab PDF + PPTX Decks** | ⚠️ Manual Export | ❌ Text Only | ❌ Custom Scripting |
 | **Zero Cloud Lock-in / 100% Free** | ✅ **MIT / Self-Hosted** | ❌ High SaaS License Costs | ❌ Recurring Subscription | ✅ Free (High Dev Time) |
 | **100% Offline Air-Gapped Mode** | ✅ **Ollama Local** | ❌ Cloud-gated | ❌ Requires Cloud | ✅ Manual Local |
-| **Outbound Email & Discord Dispatch** | ✅ **Automated (SMTP/Discord)** | ⚠️ Expensive Addons | ❌ None | ❌ Manual Webhooks |
-| **Read-Only SQL Timeout Guard** | ✅ **Built-in (3s Guard)** | ⚠️ Manual Queries | ❌ None | ❌ Manual Guardrails |
+| **Automated Threshold Alerts** | ✅ **Rule Engine + Slack/Discord/SMTP** | ⚠️ Expensive Addons | ❌ None | ❌ Manual Webhooks |
+| **Hardened Read-Only SQL Workbench** | ✅ **DuckDB + SQLite Guardrails** | ⚠️ Manual Queries | ❌ None | ❌ Manual Guardrails |
 | **Cross-Platform Portability** | ✅ **`pipx` / `uvx` / `npx` / Docker** | ❌ Proprietary OS Lock-in | ⚠️ Browser Only | ⚠️ Complex Venv Setup |
 
 ---
@@ -392,17 +392,19 @@ python main.py
 
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `POST` | `/api/upload` | Upload raw dataset file (CSV, Excel, SQLite). |
+| `POST` | `/api/upload` | Upload raw dataset file (CSV, Excel, SQLite) with 100 MB cap. |
 | `POST` | `/api/analyze` | Trigger assumption-driven 3-agent BI orchestration analysis. |
+| `POST` | `/api/projects/{project_id}/orchestrate` | Run orchestrator with optional `assumptions_override` & `custom_rules`. |
+| `GET` | `/api/projects/{project_id}/assumptions` | Retrieve persisted `SemanticAssumptions` contract. |
+| `POST` | `/api/projects/{project_id}/slice` | Filter cleaned data by dimension slicers & recompile KPIs/charts. |
 | `POST` | `/api/copilot/stream` | Real-time SSE token & thought streaming endpoint for AI Chat. |
 | `GET` | `/api/chat-history` | Load saved project AI chat history. |
 | `POST` | `/api/chat-history` | Save project AI chat history to `chat_history.json`. |
 | `POST` | `/api/query-sql` | Execute read-only SQL queries with 3-second timeout protection. |
-| `POST` | `/api/test-smtp` | Test outbound SMTP email report delivery. |
-| `POST` | `/api/test-discord` | Test outbound Discord webhook report dispatch. |
+| `POST` | `/api/query-relational-sql` | Multi-table DuckDB/SQLite SQL joins with external-access guardrails. |
 | `GET` | `/api/export-pdf` | Download ReportLab HTML-escaped PDF executive report. |
 | `GET` | `/api/export-pptx` | Download PowerPoint (`.pptx`) slide deck. |
-| `GET` | `/api/export-zip` | Download complete ZIP workspace archive. |
+| `GET` | `/api/projects/{project_id}/export-zip` | Download complete ZIP workspace archive. |
 
 ---
 
@@ -418,11 +420,12 @@ pytest tests/ -v
 npm test
 ```
 
-### Verified Test Contracts:
+### Verified Test Contracts (30 Passing Tests):
+- **Orchestrator, Assumptions & Live Slicing:** Validates `SemanticAssumptions` generation, ID exclusion, `assumptions_override`, custom threshold alert rules, and `/api/projects/{id}/slice`.
 - **Data Coercion & Deduplication:** Tests robust parsing for currency formats (`$1,000`), percentages (`95%`), 4-digit years, ISO dates, and automated duplicate row removal.
-- **Read-Only SQL Timeout & Injection Guards:** Verifies that analytical queries (`SELECT`, `WITH`, `EXPLAIN`) execute smoothly while mutating statements (`DROP`, `DELETE`, `UPDATE`, `ALTER`, `ATTACH`) are safely blocked.
+- **Hardened SQL Guardrails:** Verifies that analytical queries (`SELECT`, `WITH`, `EXPLAIN`) execute smoothly while mutating statements and DuckDB file-access commands (`COPY`, `read_csv`, `read_parquet`, `PRAGMA`) are blocked.
 - **Provider Parameter Normalization:** Ensures LiteLLM model prefixes and CrewAI constructor arguments remain strictly conforming across all 13+ supported LLM providers.
-- **API Endpoint Contracts:** Validates system health checks, updater endpoints, and session dataset missing-state error handling.
+- **Security & Session Isolation:** Validates path-traversal protection, safe project IDs, and API endpoint contracts.
 
 ---
 

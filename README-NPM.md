@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="https://raw.githubusercontent.com/sowmiyan-s/crewlyze/main/assets/branding_image.png" alt="Crewlyze - Autonomous Multi-Agent Data Analyst Platform" width="100%" style="border-radius: 14px; box-shadow: 0 12px 32px rgba(0,0,0,0.3);" />
+  <img src="https://raw.githubusercontent.com/sowmiyan-s/crewlyze/main/assets/branding_image.png" alt="Crewlyze - Assumption-Driven Agentic BI Platform" width="100%" style="border-radius: 14px; box-shadow: 0 12px 32px rgba(0,0,0,0.3);" />
 </div>
 
 <br />
@@ -9,8 +9,8 @@
 </h1>
 
 <p align="center">
-  <strong style="font-size: 1.25rem; color: #a78bfa;">The Autonomous Multi-Agent Business Intelligence & Data Science Platform</strong><br />
-  <em>Transforming raw CSV, Excel, and SQLite datasets into executive PDF reports, interactive charts, and strategic business recommendations in seconds.</em>
+  <strong style="font-size: 1.25rem; color: #a78bfa;">Assumption-Driven Agentic BI &amp; Automation Platform</strong><br />
+  <em>Turn raw CSV, Excel, and SQLite data into semantic models, live-sliced dashboards, threshold alerts, and C-suite PDF/PPTX reports—locally or with any LLM.</em>
 </p>
 
 <p align="center">
@@ -31,7 +31,7 @@
   </a>
 </p>
 
-**Crewlyze** transforms raw CSV, Excel, and SQLite datasets into executive PDF reports, interactive charts, and strategic business recommendations in seconds—**no programming or data science experience required!**
+**Crewlyze** replaces manual spreadsheet prep, rigid BI dashboards, and ad-hoc alerting scripts with an **assumption-driven 3-agent + deterministic quant/BI orchestrator**—**no programming or data science experience required!**
 
 ---
 
@@ -47,43 +47,41 @@ npm install -g crewlyze
 crewlyze
 ```
 
-🎉 **That's it!** Crewlyze automatically sets up the environment, launches the web interface at `http://localhost:8000`, and opens your default browser.
+🎉 **That's it!** Crewlyze automatically sets up the Python runtime, launches the web interface at `http://localhost:8000`, and opens your default browser.
 
 ---
 
-## 🌟 Why Choose Crewlyze? (Key Advantages)
+## 🌟 Why Choose Crewlyze? (Power BI + Tableau + Automation Alternative)
 
-* 🎯 **Zero Code Needed:** Upload any CSV or Excel spreadsheet and let AI handle cleaning, modeling, and visualization automatically.
-* 🔒 **100% Offline Air-Gapped Privacy:** Run completely local offline analyses using **Ollama** (`llama3`, `mistral`, `phi3`) with zero cloud data transmission.
-* 📄 **C-Suite PDF Reports:** Download polished, McKinsey/BCG-style PDF briefing reports with 1 click.
-* 🤖 **7 Specialized AI Agents:** A team of dedicated AI specialists collaborates to audit and analyze your data from every angle.
-* 🔑 **Universal AI Support:** Compatible with OpenAI (GPT-4o), Anthropic (Claude 3.5), Google Gemini, NVIDIA NIM, DeepSeek, and custom LLM providers.
-* 💬 **Interactive AI Data Copilot:** Ask questions about your dataset in plain English and receive instant chart updates and SQL analysis.
-* 📝 **Instant Live Reporting & Feedback:** Built-in modal to submit bug reports and feature requests with zero-setup direct email delivery.
+* 🧭 **Explicit Cleaned-Data Assumptions:** Automatically classifies metrics, dimensions, time axes, and IDs (excluding IDs from aggregation) and lets you override `primary_kpi` & re-orchestrate in one click.
+* 📊 **Interactive BI Slicers & KPI Scorecards:** Filter dashboards live by dimension slicers without re-running the LLM.
+* 🚨 **Automated Threshold Alerts:** Evaluates anomaly-rate, KPI-drop, and custom threshold rules and dispatches alerts to Slack, Discord, Email, or Webhooks.
+* 🔒 **100% Offline Air-Gapped Privacy:** Run completely local analyses using **Ollama** (`llama3`, `mistral`, `phi3`) with hardened DuckDB/SQLite read-only SQL guardrails.
+* 📄 **C-Suite PDF & PPTX Reports:** Export polished, McKinsey/BCG-style PDF briefings and PowerPoint decks with 1 click.
+* 🔑 **Universal AI Support:** Compatible with OpenAI, Anthropic, Google Gemini, NVIDIA NIM, DeepSeek, Groq, and local Ollama models.
+* 💬 **Interactive AI Data Copilot:** Ask questions about your dataset in plain English with slash `/` column autocomplete and sub-second chart generation.
 
 ---
 
-## 🤖 The 7 Autonomous AI Agents Explained
+## 🤖 The 5-Stage Agentic BI Orchestrator
 
-Crewlyze deploys a team of 7 specialized AI agents that work sequentially on your dataset:
+Crewlyze pairs **3 focused AI agents** with **fast, deterministic Python engines**:
 
-| Agent Icon & Name | What It Does (Non-Tech Explanation) |
+| Stage / Role | What It Does |
 | :--- | :--- |
-| 🧹 **1. Data Cleaning Agent** | **Fixes messy data.** Automatically repairs missing entries, strips currency symbols, strips whitespace, casts data types, and removes duplicate rows. |
-| 🔗 **2. Relationship Analyst** | **Finds hidden connections.** Computes statistical correlations and identifies how key columns in your dataset influence each other. |
-| 💡 **3. Business Insights Agent** | **Acts as your strategy consultant.** Synthesizes findings into McKinsey-style executive pillars, risk warnings, and actionable growth opportunities. |
-| 🤖 **4. Predictive Auto-ML Agent** | **Discovers key growth drivers.** Trains automated machine learning models to rank variable importance and identify primary success drivers. |
-| 🛡️ **5. Anomaly Risk Auditor** | **Detects red flags & outlier spikes.** Scans distributions using IQR & Z-score statistics to alert you to unexpected data anomalies. |
-| 📈 **6. Trend Forecast Analyst** | **Projects future momentum.** Tracks time-series data to calculate trajectory growth vectors and momentum directions. |
-| 🎨 **7. Visual Intelligence Agent** | **Creates beautiful charts.** Generates high-resolution Matplotlib/Seaborn plots and interactive, zoomable Plotly dashboards. |
+| 🧹 **1. Clean & Profile (Python)** | Standardizes dates, currency, percentages, and booleans; removes duplicates; and classifies columns (`metric`, `dimension`, `datetime`, `identifier`). |
+| 🧭 **2. Semantic Modeler (`agents/modeler.py`)** | Defines explicit analytical assumptions on the cleaned data (`primary_kpi`, `time_column`, `SUM`/`AVG` rules, excluded IDs, and business hypotheses). |
+| ⚡ **3. Deterministic Quant Engine (Python)** | Computes KPI stats, non-ID correlations, segment breakdowns, 1.5× IQR outlier audits, and temporal trends in `<1s`. |
+| 📊 **4. BI Visualization Architect (`agents/visualizer.py`)** | Designs KPI Scorecards and structured Plotly dashboard specs compiled safely without `exec()`, supporting live dimension slicing. |
+| 💼 **5. Executive Decisions & Alerts (`agents/insights.py`)** | Synthesizes findings into concrete business actions and evaluates threshold rules (`triggered_alerts`) for automated team notifications. |
 
 ---
 
 ## 💡 How to Use Crewlyze in 3 Easy Steps
 
-1. **Upload Dataset:** Drag & drop any CSV or Excel file on the home dashboard.
-2. **Select AI Agents:** Pick which agents you want to run (or leave default to run full pipeline).
-3. **Explore Results:** View interactive dashboards, chat live with your AI Copilot, or click **Export PDF Report**.
+1. **Upload Dataset:** Drag & drop any CSV, Excel, or SQLite file on the home dashboard.
+2. **Review Assumptions & Run:** Inspect the semantic model (`primary_kpi`, excluded IDs, working assumptions) or override and click **Re-Orchestrate**.
+3. **Slice, Share & Automate:** Filter interactive BI charts with Slicers, chat with your AI Copilot, export PDF/PPTX, or trigger Slack/Discord/Email alerts.
 
 ---
 
