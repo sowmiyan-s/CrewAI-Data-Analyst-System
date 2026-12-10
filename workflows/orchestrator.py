@@ -579,13 +579,22 @@ class AgenticOrchestrator:
 
             try:
                 if ctype == "bar" and y_col and y_col in df.columns:
-                    grouped = df.groupby(x_col, dropna=True)[y_col].sum().sort_values(ascending=False).head(12)
+                    agg_mode = str(chart.get("aggregation") or "sum").lower()
+                    grp = df.groupby(x_col, dropna=True)[y_col]
+                    grouped = (grp.mean() if agg_mode in ("avg", "mean") else grp.sum()).sort_values(ascending=False).head(12)
                     x_vals = [str(v) for v in grouped.index.tolist()]
                     y_vals = [float(v) for v in grouped.values.tolist()]
                     if ax is not None:
                         ax.bar(x_vals, y_vals, color="#4f46e5")
                         ax.tick_params(axis="x", rotation=30)
                     trace.update({"type": "bar", "x": x_vals, "y": y_vals})
+                elif ctype == "box" and y_col and y_col in df.columns:
+                    cats = df[x_col].dropna().astype(str).unique().tolist()[:10]
+                    box_groups = [pd.to_numeric(df[df[x_col].astype(str) == c][y_col], errors="coerce").dropna().tolist() for c in cats]
+                    if ax is not None and any(box_groups):
+                        ax.boxplot(box_groups, labels=cats)
+                        ax.tick_params(axis="x", rotation=30)
+                    trace.update({"type": "box", "x": df[x_col].astype(str).tolist(), "y": pd.to_numeric(df[y_col], errors="coerce").fillna(0).tolist()})
                 elif ctype == "line" and y_col and y_col in df.columns:
                     tdf = df[[x_col, y_col]].dropna().sort_values(x_col)
                     x_vals = [str(v) for v in tdf[x_col].tolist()]

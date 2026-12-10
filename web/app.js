@@ -186,21 +186,17 @@ const els = {
   runAnalysisBtn:    $('runAnalysisBtn'),
   reportTitle:       $('reportTitle'),
 
-  // Task cards
+  // 5-Stage Orchestrator Task cards
   taskCleaning:      $('taskCleaning'),
-  taskRelations:     $('taskRelations'),
-  taskInsights:      $('taskInsights'),
+  taskAssumptions:   $('taskAssumptions'),
+  taskQuant:         $('taskQuant'),
   taskViz:           $('taskViz'),
-  taskPredictive:    $('taskPredictive'),
-  taskAnomaly:       $('taskAnomaly'),
-  taskTrend:         $('taskTrend'),
+  taskInsights:      $('taskInsights'),
   taskCardCleaning:  $('taskCardCleaning'),
-  taskCardRelations: $('taskCardRelations'),
-  taskCardInsights:  $('taskCardInsights'),
+  taskCardAssumptions:$('taskCardAssumptions'),
+  taskCardQuant:     $('taskCardQuant'),
   taskCardViz:       $('taskCardViz'),
-  taskCardPredictive:$('taskCardPredictive'),
-  taskCardAnomaly:   $('taskCardAnomaly'),
-  taskCardTrend:     $('taskCardTrend'),
+  taskCardInsights:  $('taskCardInsights'),
 
   // Running
   runningTitle:      $('runningTitle'),
@@ -2602,30 +2598,16 @@ window.toggleConfigCleaningRules = function() {
   }
 };
 
-// ── Task card dependency logic ───────────────────────────────────────────────
+// ── 5-Stage Orchestrator Task card dependency logic ──────────────────────────
 function syncTaskCards() {
-  const cleanChecked     = els.taskCleaning ? els.taskCleaning.checked : true;
-  const relationsChecked = els.taskRelations ? els.taskRelations.checked : true;
+  const cleanChecked = els.taskCleaning ? els.taskCleaning.checked : true;
 
-  // Relations & Insights require Cleaning
-  if (!cleanChecked) {
-    if (els.taskRelations) els.taskRelations.checked = false;
-    if (els.taskInsights)  els.taskInsights.checked  = false;
-  }
-  // Viz requires Relations
-  if (!relationsChecked && els.taskViz) {
-    els.taskViz.checked = false;
-  }
-
-  // Update visual state for all 7 agent cards
   [
-    [els.taskCleaning,   els.taskCardCleaning,   true],
-    [els.taskRelations,  els.taskCardRelations,  cleanChecked],
-    [els.taskInsights,   els.taskCardInsights,   cleanChecked],
-    [els.taskViz,        els.taskCardViz,        els.taskRelations ? els.taskRelations.checked : true],
-    [els.taskPredictive, els.taskCardPredictive, true],
-    [els.taskAnomaly,    els.taskCardAnomaly,    true],
-    [els.taskTrend,      els.taskCardTrend,      true],
+    [els.taskCleaning,    els.taskCardCleaning,    true],
+    [els.taskAssumptions, els.taskCardAssumptions, cleanChecked],
+    [els.taskQuant,       els.taskCardQuant,       cleanChecked],
+    [els.taskViz,         els.taskCardViz,         cleanChecked],
+    [els.taskInsights,    els.taskCardInsights,    cleanChecked],
   ].forEach(([chk, card, enabled]) => {
     if (!chk || !card) return;
     card.classList.toggle('checked',  chk.checked);
@@ -2633,15 +2615,12 @@ function syncTaskCards() {
     if (!enabled) chk.checked = false;
   });
 
-  // Calculate active agents count
   const allTasks = [
     els.taskCleaning,
-    els.taskRelations,
-    els.taskInsights,
+    els.taskAssumptions,
+    els.taskQuant,
     els.taskViz,
-    els.taskPredictive,
-    els.taskAnomaly,
-    els.taskTrend
+    els.taskInsights,
   ];
   const activeCount = allTasks.filter(t => t && t.checked).length;
 
@@ -2650,21 +2629,21 @@ function syncTaskCards() {
 
   const badge = $('activeAgentsBadge');
   if (badge) {
-    if (isDeep || activeCount === 7) {
-      badge.textContent = `${activeCount} of 7 Active (Deep Analysis)`;
+    if (isDeep) {
+      badge.textContent = `${activeCount} of 5 Stages Active (Deep BI Mode)`;
       badge.style.background = 'rgba(168, 85, 247, 0.18)';
       badge.style.color = '#c084fc';
       badge.style.borderColor = 'rgba(168, 85, 247, 0.4)';
     } else {
-      badge.textContent = `${activeCount} of 7 Active (Standard Mode)`;
-      badge.style.background = 'rgba(255, 37, 42, 0.15)';
-      badge.style.color = '#ff5252';
-      badge.style.borderColor = 'rgba(255, 37, 42, 0.3)';
+      badge.textContent = `${activeCount} of 5 Stages Active (3 AI Agents)`;
+      badge.style.background = 'rgba(124, 58, 237, 0.18)';
+      badge.style.color = '#c084fc';
+      badge.style.borderColor = 'rgba(167, 139, 250, 0.35)';
     }
   }
 }
 
-['taskCleaning','taskRelations','taskInsights','taskViz','taskPredictive','taskAnomaly','taskTrend'].forEach(id => {
+['taskCleaning','taskAssumptions','taskQuant','taskViz','taskInsights'].forEach(id => {
   const el = $(id);
   if (!el) return;
   const card = el.closest('.task-card');
@@ -2684,33 +2663,15 @@ syncTaskCards();
 
 // ── Depth selector ───────────────────────────────────────────────────────────
 $$('.depth-option').forEach(opt => {
-  opt.addEventListener('click', (e) => {
+  opt.addEventListener('click', () => {
     const radio = opt.querySelector('input[type="radio"]');
-    const isDeep = radio?.value === 'true';
-
     $$('.depth-option').forEach(o => o.classList.remove('active'));
     opt.classList.add('active');
     if (radio) radio.checked = true;
 
-    if (isDeep) {
-      // Deep Analysis: enable all 7 specialized agents
-      if (els.taskCleaning)   els.taskCleaning.checked = true;
-      if (els.taskRelations)  els.taskRelations.checked = true;
-      if (els.taskInsights)   els.taskInsights.checked = true;
-      if (els.taskViz)        els.taskViz.checked = true;
-      if (els.taskPredictive) els.taskPredictive.checked = true;
-      if (els.taskAnomaly)    els.taskAnomaly.checked = true;
-      if (els.taskTrend)      els.taskTrend.checked = true;
-    } else {
-      // Standard Analysis: reset to core 4 agents
-      if (els.taskCleaning)   els.taskCleaning.checked = true;
-      if (els.taskRelations)  els.taskRelations.checked = true;
-      if (els.taskInsights)   els.taskInsights.checked = true;
-      if (els.taskViz)        els.taskViz.checked = true;
-      if (els.taskPredictive) els.taskPredictive.checked = false;
-      if (els.taskAnomaly)    els.taskAnomaly.checked = false;
-      if (els.taskTrend)      els.taskTrend.checked = false;
-    }
+    [els.taskCleaning, els.taskAssumptions, els.taskQuant, els.taskViz, els.taskInsights].forEach(chk => {
+      if (chk) chk.checked = true;
+    });
     syncTaskCards();
   });
 });
@@ -2719,13 +2680,11 @@ $$('.depth-option').forEach(opt => {
 els.runAnalysisBtn.addEventListener('click', async () => {
   if (!checkApiKeySet()) return;
   const tasks = [];
-  if (els.taskCleaning && els.taskCleaning.checked)     tasks.push('cleaning');
-  if (els.taskRelations && els.taskRelations.checked)   tasks.push('relations');
-  if (els.taskInsights && els.taskInsights.checked)     tasks.push('insights');
-  if (els.taskViz && els.taskViz.checked)              tasks.push('visualization');
-  if (els.taskPredictive && els.taskPredictive.checked) tasks.push('predictive');
-  if (els.taskAnomaly && els.taskAnomaly.checked)       tasks.push('anomaly');
-  if (els.taskTrend && els.taskTrend.checked)           tasks.push('trend');
+  if (els.taskCleaning && els.taskCleaning.checked)       tasks.push('cleaning');
+  if (els.taskAssumptions && els.taskAssumptions.checked) tasks.push('assumptions');
+  if (els.taskQuant && els.taskQuant.checked)             tasks.push('quant');
+  if (els.taskViz && els.taskViz.checked)                 tasks.push('visualization');
+  if (els.taskInsights && els.taskInsights.checked)       tasks.push('insights');
 
   if (!tasks.length) { toast('Select at least one task.', 'warning'); return; }
 
@@ -3958,6 +3917,9 @@ function renderAssumptions(data, sessionId) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             use_llm: true,
+            provider: els.llmProvider ? els.llmProvider.value : undefined,
+            model: els.llmModel ? (els.llmModel.value === '__custom__' ? '' : els.llmModel.value) : undefined,
+            api_key: els.apiKey ? els.apiKey.value : undefined,
             assumptions_override: selectedKpi ? { primary_kpi: selectedKpi } : {}
           })
         });

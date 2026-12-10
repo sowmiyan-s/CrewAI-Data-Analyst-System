@@ -330,84 +330,64 @@
 
           <div>
             <div class="config-section-title" style="margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between;">
-              <span><i data-lucide="layers" style="width: 15px; height: 15px; color: var(--violet-light);"></i> Select AI Agents &amp; Pipeline Stages</span>
-              <span id="activeAgentsBadge" style="font-size: 0.76rem; padding: 3px 10px; border-radius: 12px; background: rgba(255, 37, 42, 0.15); color: #ff5252; border: 1px solid rgba(255, 37, 42, 0.3); font-weight: 600;">4 of 7 Active (Standard Mode)</span>
+              <span><i data-lucide="layers" style="width: 15px; height: 15px; color: var(--violet-light);"></i> 5-Stage Agentic BI Orchestrator</span>
+              <span id="activeAgentsBadge" style="font-size: 0.76rem; padding: 3px 10px; border-radius: 12px; background: rgba(124, 58, 237, 0.18); color: #c084fc; border: 1px solid rgba(167, 139, 250, 0.35); font-weight: 600;">5 Stages Active (3 AI Agents)</span>
             </div>
-            <p class="modal-hint" style="margin-top: 0; margin-bottom: 16px; color: var(--text-secondary); font-size: 0.82rem; line-height: 1.4;">Choose which AI agents to include in this analysis run. Stage dependencies are enforced automatically.</p>
+            <p class="modal-hint" style="margin-top: 0; margin-bottom: 16px; color: var(--text-secondary); font-size: 0.82rem; line-height: 1.4;">Assumption-driven BI pipeline: deterministic cleaning &amp; quant engines paired with 3 specialized AI agents.</p>
 
-            <!-- Task cards Grid (3-column spacious layout) -->
+            <!-- 5-Stage Orchestrator Pipeline Cards -->
             <div class="task-grid" id="taskGrid">
-              <label class="task-card" id="taskCardCleaning">
+              <label class="task-card checked" id="taskCardCleaning">
                 <input type="checkbox" id="taskCleaning" value="cleaning" checked />
                 <div class="task-card-icon"><i data-lucide="brush"
                     style="width: 22px; height: 22px; color: var(--violet-light);"></i></div>
                 <div class="task-card-body">
-                  <div class="task-card-title">Data Cleaning</div>
-                  <div class="task-card-desc">Fix quality issues: missing values, types, duplicates.</div>
+                  <div class="task-card-title">1. Clean &amp; Profile</div>
+                  <div class="task-card-desc">Deterministic type coercion, deduplication &amp; ID detection.</div>
                 </div>
                 <div class="task-card-check"><i data-lucide="check" style="width: 14px; height: 14px;"></i></div>
               </label>
 
-              <label class="task-card" id="taskCardRelations">
-                <input type="checkbox" id="taskRelations" value="relations" checked />
-                <div class="task-card-icon"><i data-lucide="link"
+              <label class="task-card checked" id="taskCardAssumptions">
+                <input type="checkbox" id="taskAssumptions" value="assumptions" checked />
+                <div class="task-card-icon"><i data-lucide="compass"
                     style="width: 22px; height: 22px; color: var(--cyan);"></i></div>
                 <div class="task-card-body">
-                  <div class="task-card-title">Relationship Analysis</div>
-                  <div class="task-card-desc">Discover correlations &amp; patterns. <em>Requires Cleaning.</em></div>
+                  <div class="task-card-title">2. Semantic Modeler</div>
+                  <div class="task-card-desc">AI defines KPIs, time axis, SUM/AVG &amp; assumptions.</div>
                 </div>
                 <div class="task-card-check"><i data-lucide="check" style="width: 14px; height: 14px;"></i></div>
               </label>
 
-              <label class="task-card" id="taskCardInsights">
+              <label class="task-card checked" id="taskCardQuant">
+                <input type="checkbox" id="taskQuant" value="quant" checked />
+                <div class="task-card-icon"><i data-lucide="cpu"
+                    style="width: 22px; height: 22px; color: #a855f7;"></i></div>
+                <div class="task-card-body">
+                  <div class="task-card-title">3. Quant &amp; Risk Engine</div>
+                  <div class="task-card-desc">Fast Python correlations, IQR anomalies &amp; trends.</div>
+                </div>
+                <div class="task-card-check"><i data-lucide="check" style="width: 14px; height: 14px;"></i></div>
+              </label>
+
+              <label class="task-card checked" id="taskCardViz">
+                <input type="checkbox" id="taskViz" value="visualization" checked />
+                <div class="task-card-icon"><i data-lucide="layout-dashboard"
+                    style="width: 22px; height: 22px; color: var(--rose);"></i></div>
+                <div class="task-card-body">
+                  <div class="task-card-title">4. BI Visualization Architect</div>
+                  <div class="task-card-desc">AI designs KPI scorecards &amp; interactive sliced charts.</div>
+                </div>
+                <div class="task-card-check"><i data-lucide="check" style="width: 14px; height: 14px;"></i></div>
+              </label>
+
+              <label class="task-card checked" id="taskCardInsights">
                 <input type="checkbox" id="taskInsights" value="insights" checked />
                 <div class="task-card-icon"><i data-lucide="lightbulb"
                     style="width: 22px; height: 22px; color: var(--amber);"></i></div>
                 <div class="task-card-body">
-                  <div class="task-card-title">Business Insights</div>
-                  <div class="task-card-desc">Strategic recommendations. <em>Requires Cleaning.</em></div>
-                </div>
-                <div class="task-card-check"><i data-lucide="check" style="width: 14px; height: 14px;"></i></div>
-              </label>
-
-              <label class="task-card" id="taskCardViz">
-                <input type="checkbox" id="taskViz" value="visualization" checked />
-                <div class="task-card-icon"><i data-lucide="trending-up"
-                    style="width: 22px; height: 22px; color: var(--rose);"></i></div>
-                <div class="task-card-body">
-                  <div class="task-card-title">Visualization</div>
-                  <div class="task-card-desc">Interactive charts &amp; PNGs. <em>Requires Relations.</em></div>
-                </div>
-                <div class="task-card-check"><i data-lucide="check" style="width: 14px; height: 14px;"></i></div>
-              </label>
-
-              <label class="task-card" id="taskCardPredictive">
-                <input type="checkbox" id="taskPredictive" value="predictive" />
-                <div class="task-card-icon"><i data-lucide="cpu"
-                    style="width: 22px; height: 22px; color: #a855f7;"></i></div>
-                <div class="task-card-body">
-                  <div class="task-card-title">Predictive Auto-ML</div>
-                  <div class="task-card-desc">Feature importance &amp; ML modeling. <em>Optional.</em></div>
-                </div>
-                <div class="task-card-check"><i data-lucide="check" style="width: 14px; height: 14px;"></i></div>
-              </label>
-
-              <label class="task-card" id="taskCardAnomaly">
-                <input type="checkbox" id="taskAnomaly" value="anomaly" />
-                <div class="task-card-icon"><div style="display:inline-block; font-size:18px;">🛡️</div></div>
-                <div class="task-card-body">
-                  <div class="task-card-title">Anomaly Risk Audit</div>
-                  <div class="task-card-desc">Outlier detection &amp; risk warnings. <em>Optional.</em></div>
-                </div>
-                <div class="task-card-check"><i data-lucide="check" style="width: 14px; height: 14px;"></i></div>
-              </label>
-
-              <label class="task-card" id="taskCardTrend">
-                <input type="checkbox" id="taskTrend" value="trend" />
-                <div class="task-card-icon"><div style="display:inline-block; font-size:18px;">📈</div></div>
-                <div class="task-card-body">
-                  <div class="task-card-title">Trend Forecast</div>
-                  <div class="task-card-desc">Temporal growth &amp; momentum projection. <em>Optional.</em></div>
+                  <div class="task-card-title">5. Decisions &amp; Alerts</div>
+                  <div class="task-card-desc">AI strategy brief &amp; automated threshold alerts.</div>
                 </div>
                 <div class="task-card-check"><i data-lucide="check" style="width: 14px; height: 14px;"></i></div>
               </label>
@@ -1714,31 +1694,26 @@
             </div>
           </div>
 
-          <!-- TAB 2: CrewAI Orchestration -->
+          <!-- TAB 2: 3-Agent BI Orchestration -->
           <div id="guideTab-crew" class="guide-modal-panel">
-            <h4 style="margin: 0 0 4px 0; color: #fff; font-size: 1.1rem; font-weight: 700; display: flex; align-items: center; gap: 8px;"><i data-lucide="users" style="color: var(--cyan);"></i> CrewAI Swarm &amp; Agent Personas</h4>
+            <h4 style="margin: 0 0 4px 0; color: #fff; font-size: 1.1rem; font-weight: 700; display: flex; align-items: center; gap: 8px;"><i data-lucide="users" style="color: var(--cyan);"></i> 3-Agent BI Orchestrator &amp; Engines</h4>
             <div style="font-size: 0.82rem; color: var(--text-secondary); line-height: 1.6; display: flex; flex-direction: column; gap: 12px;">
-              <p>The platform assigns distinct, cooperative personas to execute your data analysis tasks:</p>
+              <p>Crewlyze pairs deterministic Python data/quant engines with 3 specialized AI agents:</p>
               
               <div style="display: flex; flex-direction: column; gap: 10px;">
                 <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--border-low); border-radius: var(--r-md); padding: 12px;">
-                  <strong style="color: #fff; font-size: 0.85rem;">1. Data Quality &amp; Profiling Agent (cleaner.py)</strong>
-                  <p style="margin-top: 4px; font-size: 0.8rem;">Evaluates dataset structural health. Drops columns with &gt;60% missing values, standardizes headers, imputes numeric empty fields, and generates structured cleaning audit trails.</p>
+                  <strong style="color: #fff; font-size: 0.85rem;">1. Semantic Modeler &amp; Assumption Architect (agents/modeler.py)</strong>
+                  <p style="margin-top: 4px; font-size: 0.8rem;">Classifies cleaned columns into metrics, dimensions, time axes, and identifiers—excluding IDs from aggregation and producing an auditable Assumptions Contract.</p>
                 </div>
                 
                 <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--border-low); border-radius: var(--r-md); padding: 12px;">
-                  <strong style="color: #fff; font-size: 0.85rem;">2. Relationship &amp; Correlation Analyst (relation.py)</strong>
-                  <p style="margin-top: 4px; font-size: 0.8rem;">Maps bivariate and multivariable relationships. Calculates Pearson linear indices and Spearman rank correlations, detecting non-linear trends and ANOVA variance drivers.</p>
+                  <strong style="color: #fff; font-size: 0.85rem;">2. BI Visualization Architect (agents/visualizer.py)</strong>
+                  <p style="margin-top: 4px; font-size: 0.8rem;">Designs KPI Scorecards and structured Plotly dashboard specifications compiled safely without arbitrary code execution, supporting live dimension slicing.</p>
                 </div>
                 
                 <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--border-low); border-radius: var(--r-md); padding: 12px;">
-                  <strong style="color: #fff; font-size: 0.85rem;">3. Senior Strategy Consultant (insights.py)</strong>
-                  <p style="margin-top: 4px; font-size: 0.8rem;">Translates raw numerical correlations into strategic business action. Generates SWOT matrices, identifies bottleneck risks, and drafts C-suite action items.</p>
-                </div>
-                
-                <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--border-low); border-radius: var(--r-md); padding: 12px;">
-                  <strong style="color: #fff; font-size: 0.85rem;">4. Plotly Chart Engineer (visualizer.py)</strong>
-                  <p style="margin-top: 4px; font-size: 0.8rem;">Reads dataset profiles and dynamically builds responsive, hoverable Plotly charts rendered directly on your dashboard.</p>
+                  <strong style="color: #fff; font-size: 0.85rem;">3. Executive Decisions &amp; Automation Advisor (agents/insights.py)</strong>
+                  <p style="margin-top: 4px; font-size: 0.8rem;">Translates quant findings and dashboard visuals into decision-ready actions and evaluates threshold alert rules for Slack, Discord, Email, and Webhooks.</p>
                 </div>
               </div>
             </div>

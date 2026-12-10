@@ -1854,7 +1854,7 @@ async def stream_analysis_logs(session_id: str):
 
 @app.get("/api/results")
 async def get_results(session_id: str):
-    """Retrieves cached JSON results containing stats, insights, and charts."""
+    """Retrieves cached JSON results, auto-backfilling legacy sessions with orchestrator metadata."""
     session_dir = get_safe_session_dir(session_id)
     results_path = session_dir / "results.json"
     if not results_path.exists():
@@ -1862,10 +1862,55 @@ async def get_results(session_id: str):
 
     with open(results_path, "r", encoding="utf-8") as f:
         data = json.load(f)
-        if "error" in data:
-            return data
-        data["ready"] = True
+
+    if "error" in data:
         return data
+
+    # Backfill legacy or zero-count results with deterministic orchestrator metadata
+    needs_backfill = (not data.get("assumptions") or not data.get("rows_count"))
+    csv_candidate = session_dir / "cleaned.csv"
+    if not csv_candidate.exists():
+        csv_candidate = session_dir / "original_upload.csv"
+
+    if needs_backfill and csv_candidate.exists():
+        try:
+            from workflows.orchestrator import run_agentic_orchestration
+            output_dir = get_safe_output_dir(session_id)
+            orch = run_agentic_orchestration(
+                session_dir=session_dir,
+                output_dir=output_dir,
+                session_id=session_id,
+                use_llm=False,
+            )
+            df_loaded = read_csv_robust(str(csv_candidate))
+            num_count = int(len(df_loaded.select_dtypes(include=["number"]).columns))
+            data["rows_count"] = int(df_loaded.shape[0])
+            data["cols_count"] = int(df_loaded.shape[1])
+            data["numeric_count"] = num_count
+            data["cat_count"] = int(df_loaded.shape[1]) - num_count
+            data["assumptions"] = orch.get("assumptions", {})
+            data["dashboard_spec"] = orch.get("dashboard_spec", {})
+            data["slicers"] = orch.get("slicers", {})
+            data["automation_rules"] = orch.get("automation_rules", [])
+            data["triggered_alerts"] = orch.get("triggered_alerts", [])
+            if not data.get("plotly_charts"):
+                data["plotly_charts"] = [
+                    {
+                        "title": c.get("title", "Chart"),
+                        "question": c.get("question", ""),
+                        "fig_json": {"data": c["data"], "layout": c["layout"]},
+                    }
+                    for c in orch.get("plotly_charts", [])
+                ]
+            if not data.get("preview"):
+                data["preview"] = df_loaded.head(100).replace([float('inf'), float('-inf')], float('nan')).fillna("").to_dict(orient="records")
+            with open(results_path, "w", encoding="utf-8") as wf:
+                json.dump(data, wf, indent=2)
+        except Exception:
+            pass
+
+    data["ready"] = True
+    return data
 
 
 @app.post("/api/copilot")
@@ -4624,17 +4669,54 @@ async def orchestrate_project(project_id: str, request: Request):
         raise HTTPException(status_code=400, detail="custom_rules must be a JSON list.")
 
     from workflows.orchestrator import run_agentic_orchestration
+    from config.context import (
+        current_session_id,
+        current_llm_provider,
+        current_llm_model,
+        current_llm_api_key,
+        current_llm_env_key_name,
+    )
+
+    # Bind active LLM settings from request or saved local config
+    cfg = {}
+    cfg_path = get_local_config_path()
+    if cfg_path.exists():
+        try:
+            with open(cfg_path, "r", encoding="utf-8") as f:
+                cfg = json.load(f)
+        except Exception:
+            pass
+
+    provider = str(body.get("provider") or cfg.get("LLM_PROVIDER") or os.getenv("LLM_PROVIDER", "openai"))
+    model = str(body.get("model") or cfg.get("LLM_MODEL") or os.getenv("LLM_MODEL", "gpt-4o-mini"))
+    env_key_name = "OLLAMA_BASE_URL" if provider == "ollama" else ("NVIDIA_API_KEY" if provider in ("nvidia", "minimax") else f"{provider.upper()}_API_KEY")
+    api_key = str(body.get("api_key") or cfg.get(env_key_name) or os.getenv(env_key_name, ""))
+
+    def _run_with_ctx():
+        t_sid = current_session_id.set(project_id)
+        t_prov = current_llm_provider.set(provider)
+        t_mod = current_llm_model.set(model)
+        t_key = current_llm_api_key.set(api_key)
+        t_ek = current_llm_env_key_name.set(env_key_name)
+        try:
+            return run_agentic_orchestration(
+                session_dir=session_dir,
+                output_dir=output_dir,
+                session_id=project_id,
+                project_goal=project_goal,
+                use_llm=use_llm,
+                assumptions_override=assumptions_override,
+                custom_rules=custom_rules,
+            )
+        finally:
+            current_session_id.reset(t_sid)
+            current_llm_provider.reset(t_prov)
+            current_llm_model.reset(t_mod)
+            current_llm_api_key.reset(t_key)
+            current_llm_env_key_name.reset(t_ek)
+
     try:
-        result = await asyncio.to_thread(
-            run_agentic_orchestration,
-            session_dir=session_dir,
-            output_dir=output_dir,
-            session_id=project_id,
-            project_goal=project_goal,
-            use_llm=use_llm,
-            assumptions_override=assumptions_override,
-            custom_rules=custom_rules,
-        )
+        result = await asyncio.to_thread(_run_with_ctx)
         return result
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
