@@ -3165,7 +3165,7 @@ function markStage(stage, status) {
 }
 
 let _activeStage = null;
-const STAGE_ORDER = ['cleaning', 'relations', 'insights', 'predictive', 'anomaly', 'trend', 'visualization', 'plotly'];
+const STAGE_ORDER = ['cleaning', 'assumptions', 'quant', 'visualization', 'insights'];
 
 function updateProgressTrack(newStage) {
   const newIdx = STAGE_ORDER.indexOf(newStage);
@@ -3187,14 +3187,11 @@ function updateProgressTrack(newStage) {
 
   // Update notification stage text
   const labels = {
-    cleaning:      'Cleaning dataset...',
-    relations:     'Mapping relationships...',
-    insights:      'Generating BI insights...',
-    predictive:    'Training Auto-ML models...',
-    anomaly:       'Auditing risk & outliers...',
-    trend:         'Forecasting time-series...',
-    visualization: 'Exporting charts...',
-    plotly:        'Building Plotly dashboards...'
+    cleaning:      'Cleaning & profiling dataset...',
+    assumptions:   'Modeling semantics & assumptions...',
+    quant:         'Running deterministic quant engine...',
+    visualization: 'Designing & compiling BI dashboard...',
+    insights:      'Synthesizing decisions & alerts...'
   };
   const text = labels[newStage] || 'Analysing...';
   const el = $('notifActiveJob');
@@ -3259,80 +3256,30 @@ function updatePipelineStepper(newStage) {
 
 function inferStageFromLog(line) {
   const ll = line.toLowerCase();
-  
-  // First, check for explicit stage indicators from stdout!
-  if (ll.includes('[stage 1/4]') || ll.includes('running data cleaner') || ll.includes('data clean')) {
+
+  if (ll.includes('[stage 1/5]') || ll.includes('cleaning & semantic profiling') || ll.includes('data clean')) {
     return 'cleaning';
   }
-  if (ll.includes('[stage 2/4]') || ll.includes('running relation analyst') || ll.includes('relation analyst + bi analyst')) {
-    return 'relations';
+  if (ll.includes('[stage 2/5]') || ll.includes('semantic model & assumptions')) {
+    return 'assumptions';
   }
-  if (ll.includes('running bi analyst') || ll.includes('business intelligence analyst') || ll.includes('generating recommendations') || ll.includes('insights complete')) {
-    return 'insights';
+  if (ll.includes('[stage 3/5]') || ll.includes('deterministic quant engine')) {
+    return 'quant';
   }
-  if (ll.includes('predictive') || ll.includes('auto-ml') || ll.includes('random forest')) {
-    return 'predictive';
-  }
-  if (ll.includes('anomaly') || ll.includes('outlier') || ll.includes('risk audit')) {
-    return 'anomaly';
-  }
-  if (ll.includes('trend') || ll.includes('time-series') || ll.includes('growth momentum')) {
-    return 'trend';
-  }
-  if (ll.includes('[stage 3/4]') || ll.includes('running data visualizer') || ll.includes('visualization complete')) {
+  if (ll.includes('[stage 4/5]') || ll.includes('bi dashboard') || ll.includes('visualization')) {
     return 'visualization';
   }
-  if (ll.includes('[stage 4/4]') || ll.includes('building interactive plotly charts') || ll.includes('plotly_charts') || ll.includes('interactive chart')) {
-    return 'plotly';
-  }
-
-  // Fallback to keywords but with strict boundary matching / ordering
-  for (const stage of STAGE_ORDER) {
-    const keywords = STAGE_KEYWORDS[stage];
-    if (keywords.some(k => {
-      if (k === 'chart' || k === 'plot') {
-        return ll.includes(k) && !ll.includes('plotly');
-      }
-      return ll.includes(k);
-    })) {
-      return stage;
-    }
+  if (ll.includes('[stage 5/5]') || ll.includes('decisions & automation') || ll.includes('insights')) {
+    return 'insights';
   }
   return null;
 }
 
-// Show only the stage chips that correspond to the user's selected tasks.
-// Unselected stages are hidden so the progress bar reflects exactly what was chosen.
-// (Cleaning + Relations are always implied/required for Insights & Viz in the pipeline.)
+// Show all 5 stages of the Agentic Orchestrator cleanly
 function syncStageTrackToSelection() {
-  const selected = state.selectedTasks || [];
-  const stageMap = {
-    cleaning:      'cleaning',
-    relations:     'relations',
-    insights:      'insights',
-    visualization: 'visualization',
-    predictive:    'predictive',
-    anomaly:       'anomaly',
-    trend:         'trend',
-  };
-  // Build the set of stages that will actually run in the pipeline
-  const activeStages = new Set();
-  selected.forEach(t => {
-    if (t === 'visualization') activeStages.add('visualization'); // viz runs after relations
-    else if (stageMap[t]) activeStages.add(stageMap[t]);
-  });
-  // Insights & Viz require cleaning+relations internally; if chosen, those pre-stages still run
-  if (activeStages.has('insights') || activeStages.has('visualization')) {
-    activeStages.add('cleaning');
-    activeStages.add('relations');
-  }
-  if (activeStages.has('visualization')) activeStages.add('relations');
-  // Plotly + profiling always run as part of a successful pipeline
-  activeStages.add('plotly');
-
   document.querySelectorAll('.stage-item').forEach(el => {
     const stage = el.getAttribute('data-stage');
-    if (activeStages.has(stage)) {
+    if (STAGE_ORDER.includes(stage)) {
       el.style.display = '';
       el.classList.remove('hidden');
     } else {
@@ -3838,12 +3785,12 @@ function syncTabsToSelection(data) {
 }
 
 function renderDashboard(data, sessionId) {
-  // Show only the analysis tabs the user actually selected. Hide Predictive ML,
-  // Risk Audit (Anomaly) and Trend Forecasting unless they were chosen — so the
-  // nav bar never shows a result the user didn't ask for.
   syncTabsToSelection(data);
 
   renderStats(data);
+  renderExecutiveBIStrip(data);
+  renderAssumptions(data, sessionId);
+  renderSlicersBar(data, sessionId);
   renderPreview(data.preview || []);
   renderCleaning(data.cleaning_steps || '');
   renderRelations(data.relations || '');
@@ -3864,8 +3811,218 @@ function renderDashboard(data, sessionId) {
   // Default to AI Chat section
   switchSection('chat');
 
-  // Activate first tab inside agentic area
-  activateTab('cleaning');
+  // Activate Assumptions & Model tab first inside agentic area
+  activateTab('assumptions');
+}
+
+// ── Executive BI Scorecards & Triggered Automation Alerts ──────────────────
+function renderExecutiveBIStrip(data) {
+  const container = $('biExecutiveStrip');
+  if (!container) return;
+
+  const kpiCards = data.dashboard_spec?.kpi_cards || [];
+  const alerts = data.triggered_alerts || [];
+  if (!kpiCards.length && !alerts.length) {
+    container.innerHTML = '';
+    return;
+  }
+
+  const kpiHtml = kpiCards.length ? `
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px; margin-bottom:${alerts.length ? '12px' : '0'};">
+      ${kpiCards.map(c => {
+        const numVal = typeof c.value === 'number' ? c.value.toLocaleString(undefined, { maximumFractionDigits: 2 }) : escHtml(String(c.value ?? '—'));
+        return `
+          <div style="background:linear-gradient(135deg, rgba(124,58,237,0.12), rgba(6,182,212,0.06)); border:1px solid rgba(167,139,250,0.28); border-radius:10px; padding:12px 14px;">
+            <div style="font-size:0.7rem; text-transform:uppercase; letter-spacing:0.04em; color:var(--text-secondary); margin-bottom:4px;">${escHtml(c.label || c.metric || 'KPI')}</div>
+            <div style="font-size:1.25rem; font-weight:700; color:#fff;">${numVal}</div>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  ` : '';
+
+  const alertsHtml = alerts.length ? `
+    <div style="display:flex; flex-direction:column; gap:8px;">
+      ${alerts.map(a => {
+        const isCrit = a.severity === 'critical';
+        const border = isCrit ? 'rgba(239,68,68,0.45)' : 'rgba(245,158,11,0.45)';
+        const bg = isCrit ? 'rgba(239,68,68,0.10)' : 'rgba(245,158,11,0.10)';
+        const badgeColor = isCrit ? '#ef4444' : '#f59e0b';
+        return `
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; background:${bg}; border:1px solid ${border}; border-radius:8px; padding:10px 14px;">
+            <div style="font-size:0.84rem; color:#f4f4f5;">
+              <strong style="color:${badgeColor}; text-transform:uppercase; font-size:0.72rem; margin-right:8px;">[${escHtml(a.severity || 'alert')}]</strong>
+              <span>${escHtml(a.action || a.metric)}</span>
+            </div>
+            <span style="font-size:0.75rem; color:var(--text-secondary);">Actual: ${escHtml(String(a.actual_value))} (Threshold ${escHtml(String(a.operator))} ${escHtml(String(a.threshold))})</span>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  ` : '';
+
+  container.innerHTML = kpiHtml + alertsHtml;
+}
+
+// ── Interactive BI Slicers (Power BI / Tableau Cross-Filtering) ────────────
+function renderSlicersBar(data, sessionId) {
+  const bar = $('biSlicersBar');
+  if (!bar) return;
+
+  const slicers = data.slicers || {};
+  const dims = Object.keys(slicers);
+  if (!dims.length) {
+    bar.classList.add('hidden');
+    bar.innerHTML = '';
+    return;
+  }
+
+  bar.classList.remove('hidden');
+  bar.innerHTML = `
+    <span style="font-size:0.75rem; font-weight:600; color:var(--text-secondary); text-transform:uppercase; letter-spacing:0.04em;">Slicers:</span>
+    ${dims.map(dim => `
+      <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.78rem; color:#e4e4e7;">
+        <span>${escHtml(dim)}</span>
+        <select class="bi-slicer-select" data-dim="${escHtml(dim)}" style="background:rgba(255,255,255,0.06); color:#fff; border:1px solid var(--border-mid); border-radius:6px; padding:4px 8px; font-size:0.78rem;">
+          <option value="ALL">All</option>
+          ${(slicers[dim] || []).map(v => `<option value="${escHtml(v)}">${escHtml(v)}</option>`).join('')}
+        </select>
+      </label>
+    `).join('')}
+    <button id="biResetSlicersBtn" class="btn-ghost btn-xs" style="font-size:0.74rem; padding:4px 8px; border:1px solid var(--border-mid); border-radius:6px;">Reset</button>
+  `;
+
+  const applySlice = async () => {
+    const filters = {};
+    bar.querySelectorAll('.bi-slicer-select').forEach(sel => {
+      if (sel.value && sel.value !== 'ALL') filters[sel.dataset.dim] = sel.value;
+    });
+    try {
+      const resp = await fetch(`/api/projects/${encodeURIComponent(sessionId)}/slice`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ filters })
+      });
+      if (!resp.ok) throw new Error('Slice failed');
+      const sliced = await resp.json();
+      const updated = {
+        ...data,
+        dashboard_spec: { ...(data.dashboard_spec || {}), kpi_cards: sliced.kpi_cards || [] },
+        plotly_charts: sliced.plotly_charts || []
+      };
+      renderExecutiveBIStrip(updated);
+      renderCharts(updated.plotly_charts, data.png_charts || [], sessionId);
+    } catch (err) {
+      toast('Filter error: ' + err.message, 'error');
+    }
+  };
+
+  bar.querySelectorAll('.bi-slicer-select').forEach(sel => {
+    sel.addEventListener('change', applySlice);
+  });
+
+  const resetBtn = $('biResetSlicersBtn');
+  if (resetBtn) {
+    resetBtn.onclick = () => {
+      bar.querySelectorAll('.bi-slicer-select').forEach(sel => { sel.value = 'ALL'; });
+      applySlice();
+    };
+  }
+}
+
+// ── Semantic Model & Cleaned-Data Assumptions Renderer ─────────────────────
+function renderAssumptions(data, sessionId) {
+  const container = $('assumptionsContent');
+  const kpiSelect = $('overridePrimaryKpiSelect');
+  const reRunBtn = $('reOrchestrateBtn');
+  if (!container) return;
+
+  const a = data.assumptions || {};
+  const roles = a.column_roles || {};
+  const metricCols = Object.keys(roles).filter(c => roles[c] === 'metric');
+
+  if (kpiSelect) {
+    kpiSelect.innerHTML = metricCols.length
+      ? metricCols.map(m => `<option value="${escHtml(m)}" ${m === a.primary_kpi ? 'selected' : ''}>${escHtml(m)}</option>`).join('')
+      : '<option value="">No numeric KPI</option>';
+  }
+
+  if (reRunBtn) {
+    reRunBtn.onclick = async () => {
+      const selectedKpi = kpiSelect ? kpiSelect.value : '';
+      reRunBtn.disabled = true;
+      reRunBtn.textContent = 'Orchestrating...';
+      try {
+        const resp = await fetch(`/api/projects/${encodeURIComponent(sessionId)}/orchestrate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            use_llm: true,
+            assumptions_override: selectedKpi ? { primary_kpi: selectedKpi } : {}
+          })
+        });
+        if (!resp.ok) throw new Error('Re-orchestration failed');
+        const updated = await resp.json();
+        const merged = { ...data, ...updated, assumptions: updated.assumptions, dashboard_spec: updated.dashboard_spec, plotly_charts: (updated.plotly_charts || []).map(c => ({ title: c.title, fig_json: { data: c.data, layout: c.layout } })), automation_rules: updated.automation_rules, triggered_alerts: updated.triggered_alerts, insights: updated.insights };
+        state.resultsCache[sessionId] = merged;
+        renderDashboard(merged, sessionId);
+        toast('Dashboard re-orchestrated with updated KPI assumption.', 'success');
+      } catch (err) {
+        toast('Re-orchestration error: ' + err.message, 'error');
+      } finally {
+        reRunBtn.disabled = false;
+        reRunBtn.textContent = 'Re-Orchestrate';
+      }
+    };
+  }
+
+  if (!a || !Object.keys(a).length) {
+    container.innerHTML = '<p class="text-secondary">No semantic assumptions recorded for this run.</p>';
+    return;
+  }
+
+  const excluded = (a.excluded_identifiers || []).map(c => `<code style="background:rgba(255,255,255,0.08); padding:2px 6px; border-radius:4px; margin-right:4px;">${escHtml(c)}</code>`).join('') || '<span class="text-secondary">None</span>';
+  const assumptionsList = (a.assumptions || []).map(item => `<li style="margin-bottom:6px;">${escHtml(item)}</li>`).join('');
+  const hypothesesList = (a.hypotheses || []).map(item => `<li style="margin-bottom:6px;">${escHtml(item)}</li>`).join('');
+
+  const roleRows = Object.entries(roles).map(([col, role]) => {
+    const agg = (a.aggregations && a.aggregations[col]) ? a.aggregations[col] : '—';
+    return `<tr><td style="padding:6px 10px; border-bottom:1px solid rgba(255,255,255,0.06);">${escHtml(col)}</td><td style="padding:6px 10px; border-bottom:1px solid rgba(255,255,255,0.06);">${escHtml(role)}</td><td style="padding:6px 10px; border-bottom:1px solid rgba(255,255,255,0.06);">${escHtml(agg)}</td></tr>`;
+  }).join('');
+
+  container.innerHTML = `
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin-bottom:16px;">
+      <div style="background:rgba(255,255,255,0.03); border:1px solid var(--border-low); border-radius:8px; padding:12px;">
+        <div style="font-size:0.7rem; color:var(--text-secondary); text-transform:uppercase;">Primary Target KPI</div>
+        <div style="font-size:1.05rem; font-weight:700; color:#fff; margin-top:4px;">${escHtml(a.primary_kpi || 'None')}</div>
+      </div>
+      <div style="background:rgba(255,255,255,0.03); border:1px solid var(--border-low); border-radius:8px; padding:12px;">
+        <div style="font-size:0.7rem; color:var(--text-secondary); text-transform:uppercase;">Time Axis</div>
+        <div style="font-size:1.05rem; font-weight:700; color:#fff; margin-top:4px;">${escHtml(a.time_column || 'Cross-sectional')}</div>
+      </div>
+      <div style="background:rgba(255,255,255,0.03); border:1px solid var(--border-low); border-radius:8px; padding:12px;">
+        <div style="font-size:0.7rem; color:var(--text-secondary); text-transform:uppercase;">Excluded Identifiers</div>
+        <div style="font-size:0.85rem; color:#fff; margin-top:6px;">${excluded}</div>
+      </div>
+    </div>
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:14px; margin-bottom:16px;">
+      <div style="background:rgba(255,255,255,0.02); border:1px solid var(--border-low); border-radius:8px; padding:14px;">
+        <h4 style="margin:0 0 8px 0; font-size:0.9rem; color:#fff;">Working Assumptions (Cleaned Data)</h4>
+        <ul style="margin:0; padding-left:18px; font-size:0.84rem; color:#d4d4d8;">${assumptionsList}</ul>
+      </div>
+      <div style="background:rgba(255,255,255,0.02); border:1px solid var(--border-low); border-radius:8px; padding:14px;">
+        <h4 style="margin:0 0 8px 0; font-size:0.9rem; color:#fff;">Business Hypotheses Tested</h4>
+        <ul style="margin:0; padding-left:18px; font-size:0.84rem; color:#d4d4d8;">${hypothesesList || '<li>General exploratory segmentation</li>'}</ul>
+      </div>
+    </div>
+    <div style="background:rgba(255,255,255,0.02); border:1px solid var(--border-low); border-radius:8px; padding:14px; overflow-x:auto;">
+      <h4 style="margin:0 0 8px 0; font-size:0.9rem; color:#fff;">Semantic Column Roles &amp; Aggregations</h4>
+      <table style="width:100%; border-collapse:collapse; font-size:0.82rem; color:#e4e4e7;">
+        <thead><tr style="text-align:left; color:var(--text-secondary);"><th style="padding:6px 10px; border-bottom:1px solid rgba(255,255,255,0.1);">Column</th><th style="padding:6px 10px; border-bottom:1px solid rgba(255,255,255,0.1);">Role</th><th style="padding:6px 10px; border-bottom:1px solid rgba(255,255,255,0.1);">Aggregation</th></tr></thead>
+        <tbody>${roleRows}</tbody>
+      </table>
+    </div>
+  `;
 }
 
 // ── Predictive, Anomaly, and Trend Renderers ─────────────────────────────

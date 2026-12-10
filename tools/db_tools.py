@@ -8,9 +8,16 @@ Enables relational JOINs, aggregations, and multi-table queries across imported 
 """
 
 import os
+import re
 from pathlib import Path
 from typing import Dict, Any, List
 import pandas as pd
+
+_FORBIDDEN_SQL_RE = re.compile(
+    r"\b(ATTACH|DETACH|PRAGMA|CREATE|DROP|ALTER|INSERT|UPDATE|DELETE|VACUUM|COPY|EXPORT|IMPORT|INSTALL|LOAD|SET|CALL)\b"
+    r"|read_csv|read_parquet|read_json|read_text|glob\s*\(",
+    re.IGNORECASE,
+)
 
 def execute_relational_sql_query(tables_dict: Dict[str, pd.DataFrame], sql_query: str, max_rows: int = 500) -> Dict[str, Any]:
     """
@@ -33,9 +40,8 @@ def execute_relational_sql_query(tables_dict: Dict[str, pd.DataFrame], sql_query
     if first_word not in ("SELECT", "EXPLAIN", "WITH"):
         return {"success": False, "error": "Security Error: Only read-only queries (SELECT / WITH) are permitted."}
 
-    forbidden = ["ATTACH", "DETACH", "PRAGMA", "CREATE", "DROP", "ALTER", "INSERT", "UPDATE", "DELETE", "VACUUM"]
-    if any(kw in clean_query.upper() for kw in forbidden):
-        return {"success": False, "error": "Security Error: Mutating statements are blocked."}
+    if _FORBIDDEN_SQL_RE.search(clean_query):
+        return {"success": False, "error": "Security Error: Mutating or external-access SQL statements are blocked."}
 
     # Try DuckDB first for high-performance vectorized SQL JOINs
     try:
@@ -46,6 +52,7 @@ def execute_relational_sql_query(tables_dict: Dict[str, pd.DataFrame], sql_query
             clean_df = df.copy()
             clean_df.columns = [c.strip().replace(" ", "_").replace("-", "_") for c in clean_df.columns]
             conn.register(safe_name, clean_df)
+        conn.execute("SET enable_external_access=false")
 
         res_df = conn.execute(clean_query).df()
         conn.close()

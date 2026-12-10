@@ -12,23 +12,21 @@ The system integrates a custom gateway supporting **13+ LLM providers** through 
 
 ```
 .
-├── agents/               # CrewAI Agent factories (7 Specialized Agents)
-│   ├── cleaner.py        # 🧹 Data Cleaner Agent
-│   ├── relation.py       # 🔗 Relationship Analyst Agent
-│   ├── insights.py       # 💡 BI Insights Agent
-│   ├── visualizer.py     # 📈 Matplotlib Visualizer Agent
-│   ├── predictive.py     # 🤖 Predictive Auto-ML Agent
-│   ├── anomaly.py        # 🛡️ Anomaly Risk Auditor Agent
-│   └── trend.py          # 📈 Trend Forecast Analyst Agent
+├── agents/               # CrewAI Agent factories (3 Specialized BI Agents)
+│   ├── modeler.py        # 🧭 Semantic Modeler & Cleaned-Data Assumption Architect
+│   ├── visualizer.py     # 📊 BI Visualization Architect (JSON Dashboard Specs)
+│   └── insights.py       # 💡 Executive Decisions & Automation Advisor
 ├── config/               # Platform configuration
 │   ├── llm_config.py     # Multi-Provider settings and model catalog
 │   └── __init__.py
-├── tools/                # Orchestration tools
-│   └── dataset_tools.py  # read_head, subprocess sandbox runner, plotly builder
+├── tools/                # Orchestration & SQL tools
+│   ├── dataset_tools.py  # read_csv_robust, auto_coerce_types, subprocess runner
+│   └── db_tools.py       # Hardened DuckDB/SQLite relational SQL engine
 ├── ui/                   # Document export services
 │   └── export.py         # Formatted PDF Cover & Content builder
-├── workflows/            # Workflow pipelines
-│   └── pipeline.py       # Make pipeline orchestration (adaptive cooldown)
+├── workflows/            # Agentic orchestration & pipeline
+│   ├── orchestrator.py   # 5-stage AgenticOrchestrator, BI slicers & rule evaluator
+│   └── pipeline.py       # 3-agent pipeline factory (adaptive cooldown)
 ├── web/                  # Web Frontend Assets
 │   ├── index.html        # Glassmorphic Workspace structure
 │   ├── app.js            # Frontend core logic (SSE logs, Chat, API hooks)

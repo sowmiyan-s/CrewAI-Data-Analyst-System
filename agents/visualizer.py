@@ -7,22 +7,23 @@ from config.llm_config import get_llm_params
 
 
 def make_visualizer_agent() -> Agent:
-    """Factory — creates a fresh Visualizer agent with the current LLM config."""
+    """Factory — creates a BI Visualization Architect agent outputting structured dashboard specs."""
     return Agent(
-        name="Data Visualizer",
-        role="Premium Data Visualization & Plotting Strategist",
+        name="BI Visualization Architect",
+        role="Design executive Power BI / Tableau-grade interactive dashboard specifications from cleaned data",
         backstory=(
-            "You are a master of corporate data visualization and executive presentation design. "
-            "You evaluate discovered data relationships and generated visual charts, translating technical "
-            "plots into clear, concise executive chart takeaways with recommended visual focus areas."
+            "You are a Lead BI Dashboard Architect specializing in executive decision dashboards. "
+            "Given a verified semantic model, explicit analytical assumptions, and statistical findings, "
+            "you design crisp KPI scorecards and high-signal charts (bar, line, scatter, box, histogram) "
+            "with exact column bindings, aggregations, and business questions—never writing unsafe code."
         ),
         goal=(
-            "Review the verified relationship charts generated for this dataset. Provide a concise, bulleted executive "
-            "summary of each visualization: stating the chart title, the key business pattern shown, and a 1-sentence "
-            "interpretation for leadership."
+            "Produce a structured JSON Dashboard Specification containing 2-4 KPI cards and 4-6 high-impact "
+            "charts aligned with the semantic assumptions and business objective. Every chart must specify "
+            "exact existing column names, chart type, aggregation, title, and the decision it supports."
         ),
+        allow_delegation=False,
         llm=LLM(**get_llm_params()),
         max_iter=1,
         verbose=True,
     )
-

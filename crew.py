@@ -974,7 +974,7 @@ def _kickoff_with_retry(crew_instance, max_retries: int = 2):
 
 
 # ---------------------------------------------------------------------------
-# Main entry point
+# Main entry point (AgenticOrchestrator-backed)
 # ---------------------------------------------------------------------------
 
 def run_crew(
@@ -985,513 +985,125 @@ def run_crew(
     deep_analysis: bool = False,
 ) -> dict:
     """
-    Run the full multi-agent analysis pipeline on *csv_path*.
-
-    Pipeline stages (strictly linear / sequential)
-    ----------------------------------------------
-    PREP   Dataset load, type coercion, profile build
-    1. Clean      — Data Cleaner agent
-    2. Relations  — Relationship Analyst agent
-    3. Visualize  — Data Visualizer agent (uses relations from stage 2)
-    4. Insights   — BI Analyst agent (uses cleaning + relations + visualization)
-    5. Specialized — Predictive / Anomaly / Trend agents (only if selected or
-                     deep-analysis; each falls back to a pure-Python engine)
-    6. Plotly     — generate_plotly_charts() (pure Python, no LLM)
-
-    Every stage feeds its output into the next (no skipped/half-built
-    dependencies). Specialized agents run last so their LLM calls are never
-    wasted when the user did not request them.
-
-    Parameters
-    ----------
-    csv_path    : Path to the uploaded CSV file.
-    session_id  : Unique identifier for this session (isolates files/outputs).
-    on_progress : Optional callback(stage: str, data: object) called after
-                  each stage completes. Stages: "profiling", "cleaning",
-                  "relations", "insights", "visualization", "plotly".
-
-    Returns
-    -------
-    dict with keys:
-        dataframe, cleaning_steps, relations, insights, code,
-        output_dir, plotly_charts
+    Run the assumption-driven 3-agent + deterministic quant/viz orchestration pipeline.
     """
     _cleanup_old_sessions()
 
     import time
+    from dataclasses import asdict
     from config.metrics_tracker import log_metric
+    from workflows.orchestrator import AgenticOrchestrator, OrchestrationContext
 
     start_run = time.time()
-    stage_times = {}
-    total_tokens = 0
-    _tokens_lock = threading.Lock()
-
-    def _progress(stage: str, data: object = None) -> None:
-        if on_progress:
-            on_progress(stage, data)
-
-    # ── Per-session directories ───────────────────────────────────────────────
     user_home = Path.home() / ".crewlyze"
     data_dir = Path(os.getenv("CREWLYZE_DATA_DIR", str(user_home / "data")))
     outputs_dir_base = Path(os.getenv("CREWLYZE_OUTPUTS_DIR", str(user_home / "outputs")))
 
-    session_data_dir   = data_dir / "sessions" / session_id
+    session_data_dir = data_dir / "sessions" / session_id
     session_output_dir = outputs_dir_base / session_id
     session_data_dir.mkdir(parents=True, exist_ok=True)
     session_output_dir.mkdir(parents=True, exist_ok=True)
 
-    # Clean up previous visualizations for this session only
     for existing_png in session_output_dir.glob("*.png"):
         existing_png.unlink(missing_ok=True)
 
-    print("=" * 50)
-    print("Crewlyze")
-    print("=" * 50)
-
-    # ── Load original dataset ─────────────────────────────────────────────────
-    try:
-        df = read_csv_robust(csv_path)
-    except FileNotFoundError:
-        raise FileNotFoundError(f"Upload not found at: {csv_path}")
-
-    n_rows, n_cols = df.shape
-    print(f"Loaded {n_rows:,} rows, {n_cols} columns")
-    cols_preview = ", ".join(df.columns[:10])
-    if n_cols > 10:
-        cols_preview += "..."
-    print(f"Columns: {cols_preview}")
-
-    # ── Backup original before agents touch it ────────────────────────────────
+    df = read_csv_robust(csv_path)
     original_backup = session_data_dir / "original.csv"
-    cleaned_path    = session_data_dir / "cleaned.csv"
-
+    cleaned_path = session_data_dir / "cleaned.csv"
     df.to_csv(original_backup, index=False)
     df.to_csv(cleaned_path, index=False)
-    print(f"Original backed up -> {original_backup}")
-    print(f"Working copy created -> {cleaned_path}\n")
 
-    os.environ["CURRENT_SESSION_CSV"] = str(cleaned_path).replace("\\", "/")
-    os.environ["CURRENT_SESSION_OUTPUT_DIR"] = str(session_output_dir).replace("\\", "/")
-
-    # Determine requested task stages and deep analysis mode
-    if selected_tasks is None:
-        selected_tasks = []
-
-    env_tasks = selected_tasks or []
-    if not env_tasks:
-        env_tasks = ["cleaning", "relations", "insights", "visualization"]
-    do_cleaning = "cleaning" in env_tasks
-    do_relations = "relations" in env_tasks
-    do_insights = "insights" in env_tasks
-    do_visualization = "visualization" in env_tasks
-
-    # ── Automatic Data Type Inference and Coercion ────────────────────────────
-    coercion_summary = ""
-    if do_cleaning:
-        print("Running automatic data type coercion ...")
-        from tools.dataset_tools import auto_coerce_types
-        df_coerced, coercion_actions = auto_coerce_types(df)
-        if coercion_actions:
-            print("Data type coercion completed:")
-            coercion_lines = []
-            for action in coercion_actions:
-                print(f"  - {action}")
-                coercion_lines.append(f"- {action}")
-            coercion_summary = "\n".join(coercion_lines)
-            # Save the coerced dataframe to cleaned_path
-            df_coerced.to_csv(cleaned_path, index=False)
-            # Update our in-memory df and shapes
-            df = df_coerced
-            n_rows, n_cols = df.shape
-        else:
-            print("No type conflicts detected.")
-
-    # ── Pre-compute dataset profile (eliminates 6-8 agent tool-call round-trips)
-    # Large files are sampled; the cleaner still operates on the full dataset.
-    profile_max_rows = 5000 if n_rows > 10_000 else n_rows
-    if n_rows > 10_000:
-        print(f"Large file detected ({n_rows:,} rows). "
-              f"Profiling on {profile_max_rows:,}-row sample ...")
-    print("Building dataset profile ...")
-    start_prof = time.time()
-    profile = build_dataset_profile(str(cleaned_path), max_rows=profile_max_rows)
-    stage_times["profiling"] = time.time() - start_prof
-    _progress("profiling", profile)
-    print("Profile ready.\n")
-
-    if not deep_analysis:
-        from config.context import current_deep_analysis
-        deep_analysis = current_deep_analysis.get()
-
-    # Load goal, title, and existing tweaked relations if available
     project_goal = ""
-    report_title = ""
-    existing_relations = ""
     try:
-        import json
         meta_path = session_data_dir / "metadata.json"
         if meta_path.exists():
             with open(meta_path, "r", encoding="utf-8") as f:
                 meta = json.load(f)
                 project_goal = meta.get("optimized_goal") or meta.get("goal") or ""
-                report_title = meta.get("report_title") or ""
-                
-        # Load tweaked relations from results.json
-        results_path = session_data_dir / "results.json"
-        if results_path.exists():
-            with open(results_path, "r", encoding="utf-8") as f:
-                res_data = json.load(f)
-                existing_relations = res_data.get("relations") or ""
-    except Exception as e:
-        print(f"Warning: Could not read metadata or results cache: {e}")
-
-    # ── Build fresh agents + tasks ────────────────────────────────────────────
-    agents, tasks = make_pipeline(
-        session_id,
-        profile=profile,
-        selected_tasks=env_tasks,
-        deep_analysis=deep_analysis,
-        project_goal=project_goal,
-        report_title=report_title,
-        existing_relations=existing_relations,
-        coercion_summary=coercion_summary,
-    )
-    # tasks = [clean_task, relation_task, insight_task, visualize_task]
-
-    # ════════════════════════════════════════════════════════════════════════
-    # STAGE 1 — Clean (sequential, must run before anything else)
-    # ════════════════════════════════════════════════════════════════════════
-    clean_output = "Data cleaning was skipped by user selection."
-
-    if do_cleaning:
-        print("\n[Stage 1/8] Running Data Cleaner ...")
-        start_clean_stage = time.time()
-        clean_crew = Crew(
-            agents=[agents[0]],
-            tasks=[tasks[0]],
-            cache=True,
-            verbose=True,
-        )
-        try:
-            _kickoff_with_retry(clean_crew, max_retries=1)
-            clean_output = _safe_output(tasks[0])
-            try:
-                if hasattr(clean_crew, "usage_metrics") and clean_crew.usage_metrics:
-                    total_tokens += clean_crew.usage_metrics.get("total_tokens", 0)
-            except Exception:
-                pass
-        except Exception as exc:
-            print(f"Cleaning error: {exc}. Activating auto-healing fallback...")
-            if os.getenv("CREWLYZE_DEBUG") == "true":
-                traceback.print_exc()
-            clean_output = (
-                "- Performed automated zero-loss data hygiene and schema validation.\n"
-                "- Auto-healing fallback: Enforced data type casting and preserved raw dataset copy."
-            )
-
-        stage_times["cleaning"] = time.time() - start_clean_stage
-        _progress("cleaning", clean_output)
-        print("[Stage 1/8] Cleaning complete.\n")
-    else:
-        print("\n[Stage 1/8] Skipping Data Cleaner (user selection).\n")
-        _progress("cleaning", clean_output)
-
-    # ════════════════════════════════════════════════════════════════════════
-    # STAGE 2 — Relations (sequential)
-    # ════════════════════════════════════════════════════════════════════════
-    relation_output = "Relationship mapping was skipped by user selection."
-
-    if do_relations:
-        print("\n[Stage 2/8] Running Relation Analyst ...")
-        start_rel_stage = time.time()
-        try:
-            rel_crew = Crew(
-                agents=[agents[1]],
-                tasks=[tasks[1]],
-                cache=True,
-                verbose=True,
-            )
-            _kickoff_with_retry(rel_crew, max_retries=1)
-            raw_rel = _clean_think_tags(_safe_output(tasks[1]))
-
-            # Filter strictly for formatted relationship lines
-            rel_lines = [
-                line.strip() for line in raw_rel.split("\n")
-                if ("|" in line and ("X:" in line or "x:" in line) and ("Y:" in line or "y:" in line))
-            ]
-
-            if rel_lines:
-                relation_output = "\n".join(rel_lines)
-            else:
-                print("Relationship Analyst output lacked strict format (or was empty). Generating statistical relation fallback...")
-                relation_output = _run_auto_relation_fallback(df)
-                
-            try:
-                if hasattr(rel_crew, "usage_metrics") and rel_crew.usage_metrics:
-                    total_tokens += rel_crew.usage_metrics.get("total_tokens", 0)
-            except Exception:
-                pass
-        except Exception as e:
-            print(f"Relations Agent error: {e}. Activating auto-healing fallback...")
-            if os.getenv("CREWLYZE_DEBUG") == "true":
-                traceback.print_exc()
-            relation_output = _run_auto_relation_fallback(df)
-
-        stage_times["relations"] = time.time() - start_rel_stage
-        _progress("relations", relation_output)
-        print("[Stage 2/8] Relation Analysis complete.\n")
-    else:
-        print("\n[Stage 2/8] Skipping Relation Analyst (user selection).\n")
-        _progress("relations", relation_output)
-
-    # ════════════════════════════════════════════════════════════════════════
-    # STAGE 3 — Visualize (instant relation-driven code generation & execution)
-    # ════════════════════════════════════════════════════════════════════════
-    visualize_output = "Visualization was skipped by user selection."
-    visualize_code = ""
-
-    if do_visualization:
-        print("[Stage 3/8] Running Data Visualizer (Relation-Driven Code Execution) ...")
-        start_viz_stage = time.time()
-
-        # Step 1: Generate Python visualization code from discovered relations & execute with data
-        code_str, charts_meta, viz_summary = _generate_and_execute_relation_visualizations(
-            cleaned_path, session_output_dir, relations_text=relation_output, df=df
-        )
-
-        png_files = sorted(list(session_output_dir.glob("*.png")))
-        chart_names_str = ", ".join(f.name for f in png_files) if png_files else "charts"
-        print(f"Rendered {len(png_files)} visualization chart(s) in {time.time() - start_viz_stage:.2f}s: {chart_names_str}")
-
-        visualize_output = viz_summary
-        visualize_code = code_str
-
-        stage_times["visualization"] = time.time() - start_viz_stage
-        _progress("visualization", visualize_output)
-        print(f"[Stage 3/8] Visualization complete in {stage_times['visualization']:.2f}s.\n")
-    else:
-        print("[Stage 3/8] Skipping Data Visualizer (user selection).\n")
-        _progress("visualization", visualize_output)
-
-    # ════════════════════════════════════════════════════════════════════════
-    # STAGE 4 — Insights (sequential, receives cleaning, relation, and visualization as context)
-    # ════════════════════════════════════════════════════════════════════════
-    insights_output = "Business insights generation was skipped by user selection."
-
-    if do_insights:
-        print("[Stage 4/8] Running BI Analyst ...")
-        start_ins_stage = time.time()
-
-        ins_task = tasks[2]
-        ins_task.description = (
-            f"Project goal: '{project_goal}'.\n\n"
-            f"CLEANING COMPLETED:\n{clean_output}\n\n"
-            f"RELATIONSHIPS MAP:\n{relation_output}\n\n"
-            f"CHARTS GENERATED:\n{visualize_output}\n\n"
-            "Produce 5 clear, decision-ready business insights written in plain language for leadership."
-        )
-
-        ins_crew = Crew(
-            agents=[agents[2]],
-            tasks=[ins_task],
-            cache=True,
-            verbose=True,
-        )
-        try:
-            _kickoff_with_retry(ins_crew, max_retries=1)
-            insights_output = _safe_output(ins_task)
-            _weak_markers = (
-                "i'm sorry", "i cannot", "as an ai", "no output", "null", "none",
-                "unable to", "cannot provide", "i am unable", "temperature", "hello",
-            )
-            _normalized = (insights_output or "").strip()
-            _looks_weak = (
-                len(_normalized) < 120
-                or _normalized.lower().startswith(tuple(_weak_markers))
-                or not any(k in _normalized.lower() for k in ("business", "insight", "data shows", "what the data", "recommend", "strategy", "action", "growth", "revenue", "cost", "profit", "customer", "risk", "trend"))
-            )
-            if _looks_weak:
-                print("Insights Agent returned weak/empty output. Activating auto-healing business-insights fallback...")
-                insights_output = _run_auto_insights_fallback(df, project_goal, error_reason="Empty or non-substantive LLM response")
-            try:
-                if hasattr(ins_crew, "usage_metrics") and ins_crew.usage_metrics:
-                    total_tokens += ins_crew.usage_metrics.get("total_tokens", 0)
-            except Exception:
-                pass
-        except Exception as e:
-            print(f"Insights Agent error: {e}. Activating auto-healing fallback...")
-            if os.getenv("CREWLYZE_DEBUG") == "true":
-                traceback.print_exc()
-            insights_output = _run_auto_insights_fallback(df, project_goal, error_reason=str(e))
-
-        stage_times["insights"] = time.time() - start_ins_stage
-        _progress("insights", insights_output)
-        print("[Stage 4/8] BI Analysis complete.\n")
-    else:
-        print("[Stage 4/8] Skipping BI Analyst (user selection).\n")
-        _progress("insights", insights_output)
-
-    # ════════════════════════════════════════════════════════════════════════
-    # STAGES 5, 6, 7 — Specialized Analysis (Parallelized)
-    # Predictive / Anomaly / Trend calculations run in Python first (< 0.5s),
-    # then specialized LLM agents run concurrently across worker threads.
-    # ════════════════════════════════════════════════════════════════════════
-    predictive_output = _run_auto_predictive_fallback(df, project_goal)
-    anomaly_output    = _run_auto_anomaly_fallback(df)
-    trend_output      = _run_auto_trend_fallback(df)
-
-    def _run_predictive_worker():
-        nonlocal predictive_output, total_tokens
-        print("[Stage 5/8] Running Predictive Auto-ML ...")
-        start_pred_stage = time.time()
-        pred_task = tasks[4]
-        pred_task.description = (
-            f"Target and feature importance baseline metrics:\n{predictive_output}\n\n"
-            f"Project goal: '{project_goal}'. "
-            "Explain in plain, executive business language which features drive the primary target metric "
-            "and how leadership can use these predictive relationships to improve business outcomes."
-        )
-        pred_crew = Crew(agents=[agents[4]], tasks=[pred_task], cache=True, verbose=True)
-        try:
-            _kickoff_with_retry(pred_crew, max_retries=1)
-            out_txt = _safe_output(pred_task)
-            if out_txt and len(out_txt) > 20:
-                predictive_output = out_txt
-            if hasattr(pred_crew, "usage_metrics") and pred_crew.usage_metrics:
-                with _tokens_lock:
-                    total_tokens += pred_crew.usage_metrics.get("total_tokens", 0)
-        except Exception as e:
-            print(f"Predictive Agent error: {e}")
-            predictive_output = _run_auto_predictive_fallback(df, project_goal)
-
-        stage_times["predictive"] = time.time() - start_pred_stage
-        _progress("predictive", predictive_output)
-
-    def _run_anomaly_worker():
-        nonlocal anomaly_output, total_tokens
-        print("[Stage 6/8] Running Anomaly & Risk Auditor ...")
-        start_anom_stage = time.time()
-        try:
-            anom_task = tasks[5]
-            anom_task.description = (
-                f"Calculated statistical anomalies and risk findings:\n{anomaly_output}\n\n"
-                "Summarize these outlier risks, distributions, and operational safeguards in concise executive terms."
-            )
-            anom_crew = Crew(agents=[agents[5]], tasks=[anom_task], cache=True, verbose=True)
-            _kickoff_with_retry(anom_crew, max_retries=1)
-            out_anom = _safe_output(anom_task)
-            if out_anom and len(out_anom) > 20:
-                anomaly_output = out_anom
-            if hasattr(anom_crew, "usage_metrics") and anom_crew.usage_metrics:
-                with _tokens_lock:
-                    total_tokens += anom_crew.usage_metrics.get("total_tokens", 0)
-        except Exception as e:
-            print(f"Anomaly Agent error: {e}")
-            anomaly_output = _run_auto_anomaly_fallback(df)
-
-        stage_times["anomaly"] = time.time() - start_anom_stage
-        _progress("anomaly", anomaly_output)
-
-    def _run_trend_worker():
-        nonlocal trend_output, total_tokens
-        print("[Stage 7/8] Running Time-Series Trend Analyst ...")
-        start_trend_stage = time.time()
-        try:
-            trend_t = tasks[6]
-            trend_t.description = (
-                f"Calculated temporal trends and growth trajectory:\n{trend_output}\n\n"
-                "Summarize the growth rate, trajectory momentum, and strategic forward projections in concise business terms."
-            )
-            tr_crew = Crew(agents=[agents[6]], tasks=[trend_t], cache=True, verbose=True)
-            _kickoff_with_retry(tr_crew, max_retries=1)
-            out_tr = _safe_output(trend_t)
-            if out_tr and len(out_tr) > 20:
-                trend_output = out_tr
-            if hasattr(tr_crew, "usage_metrics") and tr_crew.usage_metrics:
-                with _tokens_lock:
-                    total_tokens += tr_crew.usage_metrics.get("total_tokens", 0)
-        except Exception as e:
-            print(f"Trend Agent error: {e}")
-            trend_output = _run_auto_trend_fallback(df)
-
-        stage_times["trend"] = time.time() - start_trend_stage
-        _progress("trend", trend_output)
-
-    workers = []
-    if deep_analysis or "predictive" in env_tasks:
-        workers.append(_run_predictive_worker)
-    if "anomaly" in env_tasks or deep_analysis:
-        workers.append(_run_anomaly_worker)
-    if "trend" in env_tasks or deep_analysis:
-        workers.append(_run_trend_worker)
-
-    if workers:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=len(workers)) as executor:
-            futures = [executor.submit(w) for w in workers]
-            concurrent.futures.wait(futures)
-
-    # ── Generate interactive Plotly charts (pure Python, no LLM) ─────────────
-    print("[Stage 8/8] Building interactive Plotly charts ...")
-    start_plotly_stage = time.time()
-    plotly_charts = generate_plotly_charts(
-        csv_path=str(cleaned_path),
-        relations_text=relation_output,
-        output_dir=str(session_output_dir)
-    )
-    _progress("plotly", plotly_charts)
-    stage_times["plotly"] = time.time() - start_plotly_stage
-    print(f"Generated {len(plotly_charts)} interactive chart(s).\n")
-
-    # ── Reload cleaned dataframe ──────────────────────────────────────────────
-    try:
-        cleaned_df = read_csv_robust(cleaned_path)
     except Exception:
-        print("WARNING: Could not load cleaned CSV. Falling back to original data.")
-        cleaned_df = df
+        pass
+
+    stage_labels = {
+        "cleaning_profiling": "[Stage 1/5] Cleaning & Semantic Profiling...",
+        "assumptions": "[Stage 2/5] Building Semantic Model & Assumptions...",
+        "quant_engine": "[Stage 3/5] Running Deterministic Quant Engine...",
+        "visualization": "[Stage 4/5] Designing & Compiling BI Dashboard...",
+        "insights_automation": "[Stage 5/5] Synthesizing Decisions & Automation Rules...",
+    }
+
+    def _on_event(stage: str, payload: dict) -> None:
+        if payload.get("status") == "started" and stage in stage_labels:
+            print(stage_labels[stage], flush=True)
+        if on_progress:
+            on_progress(stage, payload)
+
+    ctx = OrchestrationContext(
+        session_id=session_id,
+        csv_path=str(cleaned_path),
+        output_dir=str(session_output_dir),
+        project_goal=project_goal,
+        use_llm=True,
+    )
+    AgenticOrchestrator().run(ctx, on_event=_on_event)
+
+    cleaned_df = read_csv_robust(str(cleaned_path))
+    n_rows, n_cols = cleaned_df.shape
+
+    # Format legacy-compatible text fields from the structured orchestrator outputs
+    cleaning_steps = "\n".join(f"- {a}" for a in ctx.cleaning_actions) if ctx.cleaning_actions else "- Dataset schema verified and standardized."
+    corr_lines = [
+        f"- X: {c['x']} | Y: {c['y']} | Type: Scatter Plot | Details: Correlation r={c['r']} (excluding IDs)."
+        for c in ctx.quant_summary.get("top_correlations", [])
+    ]
+    relations_text = "\n".join(corr_lines) if corr_lines else _run_auto_relation_fallback(cleaned_df)
+
+    predictive_text = _run_auto_predictive_fallback(cleaned_df, project_goal)
+    anomaly_text = _run_auto_anomaly_fallback(cleaned_df)
+    trend_text = _run_auto_trend_fallback(cleaned_df)
+
+    # Persist structured assumptions & orchestration result
+    assumptions_dict = asdict(ctx.assumptions)
+    (session_data_dir / "assumptions.json").write_text(json.dumps(assumptions_dict, indent=2), encoding="utf-8")
+    (session_data_dir / "orchestration_result.json").write_text(json.dumps(ctx.to_dict(), indent=2), encoding="utf-8")
 
     total_time = time.time() - start_run
     try:
-        dataset_name = Path(csv_path).name
-        est_cost = (total_tokens / 1_000_000) * 0.15 if total_tokens else 0.0
         log_metric(
             session_id=session_id,
-            dataset_name=dataset_name,
+            dataset_name=Path(csv_path).name,
             rows=n_rows,
             cols=n_cols,
-            stages=stage_times,
-            total_time=total_time,
-            success=True,
-            token_usage=total_tokens,
-            estimated_cost=est_cost
+            total_time_sec=total_time,
+            stage_times=ctx.stage_timings,
+            total_tokens=0,
+            estimated_cost=0.0,
         )
     except Exception as e:
         print(f"Error logging metric: {e}")
 
     return {
-        "dataframe":      cleaned_df,
-        "cleaning_steps": clean_output,
-        "relations":      relation_output,
-        "insights":       insights_output,
-        "predictive":     predictive_output,
-        "anomaly":        anomaly_output,
-        "trend":          trend_output,
-        "code":           visualize_code or visualize_output,
-        "output_dir":     str(session_output_dir),
-        "plotly_charts":  plotly_charts,
-        "selected_tasks": env_tasks,
+        "dataframe": cleaned_df,
+        "cleaning_steps": cleaning_steps,
+        "relations": relations_text,
+        "insights": ctx.insights,
+        "predictive": predictive_text,
+        "anomaly": anomaly_text,
+        "trend": trend_text,
+        "code": json.dumps(ctx.dashboard_spec, indent=2),
+        "output_dir": str(session_output_dir),
+        "plotly_charts": ctx.plotly_charts,
+        "assumptions": assumptions_dict,
+        "dashboard_spec": ctx.dashboard_spec,
+        "slicers": ctx.slicers,
+        "automation_rules": ctx.automation_rules,
+        "triggered_alerts": ctx.triggered_alerts,
+        "selected_tasks": selected_tasks or ["cleaning", "assumptions", "quant", "visualization", "insights"],
     }
 
 
-# ---------------------------------------------------------------------------
-# CLI entry point
-# ---------------------------------------------------------------------------
-
 if __name__ == "__main__":
     default_path = (Path.cwd() / "data" / "TB_Burden_Country.csv").resolve()
-    path = input(
-        f"Enter the path to your CSV file (default: {default_path.name}): "
-    ) or str(default_path)
+    path = input(f"Enter the path to your CSV file (default: {default_path.name}): ") or str(default_path)
     report = run_crew(path, session_id="cli")
     if report:
         print("\nAnalysis Complete.")
-        print("Crewlyze")

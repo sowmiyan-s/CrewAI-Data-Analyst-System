@@ -8,7 +8,6 @@ def test_cooldown_callback():
     assert callable(cb)
     token = current_cooldown.set("0")
     try:
-        # Should execute without errors with 0 cooldown
         cooldown_task_callback(None)
     finally:
         current_cooldown.reset(token)
@@ -23,20 +22,17 @@ def test_make_pipeline_basic():
         deep_analysis=False,
     )
 
-    assert len(agents) == 7
-    assert len(tasks) == 7
+    assert len(agents) == 3
+    assert len(tasks) == 3
 
-    # Verify task agents
     for a, t in zip(agents, tasks):
         assert t.agent == a
 
-    # Clean task check
+    # Semantic Modeler & Assumption task check
     assert "test_session_abc" in tasks[0].description
     assert "Increase revenue" in tasks[0].description
-
-    # Relation task check
-    assert "4 rows, 2 columns" in tasks[1].description
-    assert "STANDARD ANALYSIS MODE" in tasks[1].description
+    assert "4 rows, 2 columns" in tasks[0].description
+    assert "STANDARD ANALYSIS MODE" in tasks[0].description
 
 
 def test_make_pipeline_deep_analysis():
@@ -47,10 +43,9 @@ def test_make_pipeline_deep_analysis():
         deep_analysis=True,
     )
 
-    assert len(agents) == 7
-    assert len(tasks) == 7
+    assert len(agents) == 3
+    assert len(tasks) == 3
 
-    # Verify deep analysis prompt is present
+    assert "DEEP ANALYSIS MODE" in tasks[0].description
     assert "DEEP ANALYSIS MODE" in tasks[1].description
     assert "DEEP ANALYSIS MODE" in tasks[2].description
-    assert "DEEP ANALYSIS MODE" in tasks[3].description

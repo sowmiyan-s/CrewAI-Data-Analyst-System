@@ -79,7 +79,7 @@ crewlyze
 2. [📊 Enterprise Comparison Matrix](#-enterprise-comparison-matrix)
 3. [📸 Live Application Interface Showcase](#-live-application-interface-showcase)
 4. [✨ Core Capabilities & Deep Feature Breakdown](#-core-capabilities--deep-feature-breakdown)
-   - [🤖 Autonomous 7-Agent Swarm Orchestration](#-autonomous-7-agent-swarm-orchestration)
+   - [🤖 Assumption-Driven 3-Agent BI Orchestration](#-assumption-driven-3-agent-bi-orchestration)
    - [⚡ Automated Python Virtual Environment Bootstrapper](#-automated-python-virtual-environment-bootstrapper)
    - [⚙️ Robust Dataset Processing & Profiling Tools](#%EF%B8%8F-robust-dataset-processing--profiling-tools)
    - [💬 Real-Time AI Chat & Streaming Copilot](#-real-time-ai-chat--streaming-copilot)
@@ -147,57 +147,46 @@ Explore live previews captured directly from an active Crewlyze workspace sessio
 
 ## ✨ Core Capabilities & Deep Feature Breakdown
 
-### 🤖 Autonomous 7-Agent Swarm Orchestration
-Crewlyze delegates dataset processing across a strictly **linear** multi-agent workflow. Each stage consumes the output of the previous one — nothing runs in parallel and nothing is computed before its dependencies exist. Specialized agents (Anomaly / Trend / Predictive) run **last** and only when explicitly selected or in deep-analysis mode, so their LLM calls are never wasted on a report the user did not request.
+### 🤖 Assumption-Driven 3-Agent BI Orchestration
+Crewlyze pairs **3 focused CrewAI agents** with **deterministic Python quant and visualization engines** inside [`workflows/orchestrator.py`](workflows/orchestrator.py):
 
 ```
 [Raw CSV / Excel / SQLite]
            │
            ▼
   ┌─────────────────────────────────────────────────────────────┐
-  │  🧹 1. Data Quality & Profiling Agent (cleaner.py)          │
-  │     - Evaluates null density (>60% threshold removal)       │
-  │     - Imputes missing numerical/categorical values           │
-  │     - Sanitizes string formatting & standardizes headers    │
+  │  1. Clean & Profile (Deterministic Python)                  │
+  │     - Type coercion, deduplication & ID-column detection    │
   └──────────────────────────────┬──────────────────────────────┘
                                  │ Cleaned Data
                                  ▼
   ┌─────────────────────────────────────────────────────────────┐
-  │  📊 2. Relationship & Correlation Analyst (relation.py)    │
-  │     - Computes Pearson & Spearman correlation matrices      │
-  │     - Identifies non-linear patterns & ANOVA variance drivers │
+  │  🧭 2. Semantic Modeler & Assumptions (agents/modeler.py)   │
+  │     - Defines primary KPI, time axis, SUM/AVG & hypotheses  │
+  │     - Excludes IDs; editable via /assumptions & UI          │
   └──────────────────────────────┬──────────────────────────────┘
-                                 │ Correlation Maps  ──┐ (fed into viz + insights)
-                                 ▼                     │
-  ┌─────────────────────────────────────────────────────────────┐
-  │  🎨 3. Interactive Visualizer (visualizer.py)              │
-  │     - Renders charts from the relationships mapped above     │
-  └──────────────────────────────┬──────────────────────────────┘
-                                 │ Charts  ──────────┤ (fed into insights)
-                                 ▼                  │
-  ┌─────────────────────────────────────────────────────────────┐
-  │  💼 4. Senior Strategic Business Consultant (insights.py)   │
-  │     - Synthesizes cleaning + relations + charts into SWOT   │
-  │     - Highlights operational bottleneck risks & opportunities│
-  └──────────────────────────────┬──────────────────────────────┘
-                                 │ Strategic Context
+                                 │ Validated Assumptions
                                  ▼
   ┌─────────────────────────────────────────────────────────────┐
-  │  🚨 5. Anomaly & Risk Auditor Agent (anomaly.py)   [optional]│
-  │  📈 6. Time-Series & Trend Analyst Agent (trend.py)  [optional]│
-  │  📉 7. Predictive ML Specialist Agent (predictive.py) [optional]│
-  │     - Run ONLY if selected or in deep-analysis mode          │
-  │     - Each falls back to a pure-Python statistical engine    │
+  │  ⚡ 3. Deterministic Quant Engine (Pure Python)             │
+  │     - Correlations, segment breakdowns, IQR anomalies, trend│
   └──────────────────────────────┬──────────────────────────────┘
-                                 │ Specialized Analysis
+                                 │ Quant Findings
                                  ▼
   ┌─────────────────────────────────────────────────────────────┐
-  │  📊 8. Interactive Plotly Builder (generate_plotly_charts)  │
-  │     - Parses relations into responsive, hoverable charts     │
+  │  📊 4. BI Visualization Architect (agents/visualizer.py)    │
+  │     - Designs KPI Scorecards & interactive Plotly specs     │
+  │     - Live dimension slicing via /api/projects/{id}/slice   │
   └──────────────────────────────┬──────────────────────────────┘
-                                 │ Complete Dashboard
+                                 │ Dashboard Spec + Charts
                                  ▼
-                    [Executive PDF Report & Web UI]
+  ┌─────────────────────────────────────────────────────────────┐
+  │  💼 5. Executive Decisions & Alerts (agents/insights.py)    │
+  │     - Actionable strategy brief & threshold alert rules     │
+  └──────────────────────────────┬──────────────────────────────┘
+                                 │ Complete BI Dashboard & Alerts
+                                 ▼
+                    [Executive PDF / PPTX / Webhooks]
 ```
 
 ---
@@ -404,7 +393,7 @@ python main.py
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
 | `POST` | `/api/upload` | Upload raw dataset file (CSV, Excel, SQLite). |
-| `POST` | `/api/analyze` | Trigger autonomous 7-agent CrewAI swarm analysis. |
+| `POST` | `/api/analyze` | Trigger assumption-driven 3-agent BI orchestration analysis. |
 | `POST` | `/api/copilot/stream` | Real-time SSE token & thought streaming endpoint for AI Chat. |
 | `GET` | `/api/chat-history` | Load saved project AI chat history. |
 | `POST` | `/api/chat-history` | Save project AI chat history to `chat_history.json`. |

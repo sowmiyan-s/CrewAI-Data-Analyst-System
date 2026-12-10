@@ -46,41 +46,6 @@ except Exception:
 import pandas as pd
 from tools.dataset_tools import read_csv_robust
 
-# Convert line endings and handle asset compression safely
-try:
-    bin_js = Path(__file__).resolve().parent / "bin" / "crewlyze.js"
-    if bin_js.exists():
-        with open(bin_js, "rb") as f:
-            content = f.read()
-        lf_content = content.replace(b"\r\n", b"\n")
-        with open(bin_js, "wb") as f:
-            f.write(lf_content)
-except Exception:
-    pass
-
-try:
-    from PIL import Image
-    assets_dir = Path(__file__).resolve().parent / "assets"
-    assets_dir.mkdir(parents=True, exist_ok=True)
-    targets = {
-        "logo.png": (512, 512),
-        "chat_logo.png": (512, 512),
-        "favicon.png": (48, 48),
-        "placeholder_thumbnail.png": (600, 400),
-        "branding_image.png": (800, 500)
-    }
-    for filename, max_size in targets.items():
-        filepath = assets_dir / filename
-        if filepath.exists() and filepath.stat().st_size >= 1000:
-            try:
-                with Image.open(filepath) as img:
-                    img.thumbnail(max_size, Image.Resampling.LANCZOS)
-                    img.save(filepath, "PNG", optimize=True)
-            except Exception:
-                pass
-except Exception:
-    pass
-
 from fastapi import FastAPI, File, UploadFile, Form, BackgroundTasks, HTTPException, Request
 
 from fastapi.responses import StreamingResponse, FileResponse, HTMLResponse, JSONResponse
@@ -1039,8 +1004,12 @@ def send_automated_discord(session_id: str, results_data: dict, meta: dict, cfg:
         print(f"[Automation Discord] Failed to post automated Discord message: {e}")
 
 def run_automation_pipeline(session_id: str, results_data: dict):
-    """Dispatch outbound automations (Slack / Discord / Webhook) only if active valid URLs exist."""
+    """Dispatch outbound automations (Slack / Discord / Webhook) including triggered BI alerts."""
     try:
+        alerts = results_data.get("triggered_alerts") or []
+        if alerts:
+            print(f"[Automation Hub] {len(alerts)} BI threshold alert(s) triggered for session {session_id}.")
+
         cfg_path = get_local_config_path()
         if not cfg_path.exists():
             return
@@ -1192,10 +1161,17 @@ def run_crew_in_background(
                     plotly_serializable = []
                     for chart in result.get("plotly_charts", []):
                         try:
-                            plotly_serializable.append({
-                                "title": chart["title"],
-                                "fig_json": json.loads(chart["fig"].to_json())
-                            })
+                            if "fig" in chart:
+                                plotly_serializable.append({
+                                    "title": chart["title"],
+                                    "fig_json": json.loads(chart["fig"].to_json())
+                                })
+                            elif "data" in chart and "layout" in chart:
+                                plotly_serializable.append({
+                                    "title": chart.get("title", "Chart"),
+                                    "question": chart.get("question", ""),
+                                    "fig_json": {"data": chart["data"], "layout": chart["layout"]}
+                                })
                         except Exception:
                             pass
 
@@ -1203,20 +1179,25 @@ def run_crew_in_background(
                     png_charts_list = [f.name for f in Path(result["output_dir"]).glob("*.png")]
 
                     serializable_result = {
-                        "cleaning_steps": result.get("cleaning_steps", ""),
-                        "relations":      result.get("relations", ""),
-                        "insights":       result.get("insights", ""),
-                        "predictive":     result.get("predictive", ""),
-                        "anomaly":        result.get("anomaly", ""),
-                        "trend":          result.get("trend", ""),
-                        "code":           result.get("code", ""),
-                        "output_dir":     result.get("output_dir", ""),
-                        "plotly_charts":  plotly_serializable,
-                        "png_charts":     png_charts_list,
-                        "rows_count":     int(result["dataframe"].shape[0]),
-                        "cols_count":     int(result["dataframe"].shape[1]),
-                        "numeric_count":  int(len(result["dataframe"].select_dtypes(include=["number"]).columns)),
-                        "cat_count":      int(result["dataframe"].shape[1]) - int(len(result["dataframe"].select_dtypes(include=["number"]).columns))
+                        "cleaning_steps":   result.get("cleaning_steps", ""),
+                        "relations":        result.get("relations", ""),
+                        "insights":         result.get("insights", ""),
+                        "predictive":       result.get("predictive", ""),
+                        "anomaly":          result.get("anomaly", ""),
+                        "trend":            result.get("trend", ""),
+                        "code":             result.get("code", ""),
+                        "assumptions":      result.get("assumptions", {}),
+                        "dashboard_spec":   result.get("dashboard_spec", {}),
+                        "slicers":          result.get("slicers", {}),
+                        "automation_rules": result.get("automation_rules", []),
+                        "triggered_alerts": result.get("triggered_alerts", []),
+                        "output_dir":       result.get("output_dir", ""),
+                        "plotly_charts":    plotly_serializable,
+                        "png_charts":       png_charts_list,
+                        "rows_count":       int(result["dataframe"].shape[0]),
+                        "cols_count":       int(result["dataframe"].shape[1]),
+                        "numeric_count":    int(len(result["dataframe"].select_dtypes(include=["number"]).columns)),
+                        "cat_count":        int(result["dataframe"].shape[1]) - int(len(result["dataframe"].select_dtypes(include=["number"]).columns))
                     }
 
                     # Cache first 100 rows as JSON data preview
@@ -1305,6 +1286,8 @@ def run_crew_in_background(
 # API Endpoints
 # ---------------------------------------------------------------------------
 
+MAX_UPLOAD_BYTES = 100 * 1024 * 1024  # 100 MB
+
 @app.post("/api/upload")
 async def upload_file(file: UploadFile = File(...)):
     """Uploads the dataset and registers a unique user session ID."""
@@ -1323,8 +1306,18 @@ async def upload_file(file: UploadFile = File(...)):
     else:
         file_path = session_dir / "original_upload.csv"
 
+    total_written = 0
     with open(file_path, "wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
+        while True:
+            chunk = file.file.read(1024 * 1024)
+            if not chunk:
+                break
+            total_written += len(chunk)
+            if total_written > MAX_UPLOAD_BYTES:
+                buffer.close()
+                shutil.rmtree(session_dir, ignore_errors=True)
+                raise HTTPException(status_code=413, detail="Upload exceeds 100 MB limit.")
+            buffer.write(chunk)
 
     # Pre-configure fresh log files
     log_path = session_dir / "stdout.log"
@@ -1673,82 +1666,6 @@ async def get_dataset_diff(session_id: str):
         "rows_dropped": rows_dropped,
         "changes": cols_changed
     }
-
-
-@app.post("/api/share/slack")
-async def share_report_to_slack(session_id: str = Form(...), webhook_url: str = Form(...)):
-    session_dir = get_safe_session_dir(session_id)
-    results_path = session_dir / "results.json"
-    if not results_path.exists():
-        raise HTTPException(status_code=400, detail="Analysis results not found.")
-        
-    try:
-        with open(results_path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-        meta = get_project_metadata(session_id)
-    except Exception:
-        raise HTTPException(status_code=500, detail="Failed to load project details.")
-        
-    title = meta.get("report_title", "Crewlyze Executive Analysis")
-    rows = data.get("rows_count", 0)
-    cols = data.get("cols_count", 0)
-    
-    observations = data.get("insights", {}).get("observations", [])
-    obs_text = "\n".join([f"• {o}" for o in observations[:3]]) if observations else "No observations recorded."
-    
-    blocks = [
-        {
-            "type": "header",
-            "text": {
-                "type": "plain_text",
-                "text": "📊 Crewlyze Analysis Summary Report",
-                "emoji": True
-            }
-        },
-        {
-            "type": "section",
-            "text": {
-                "type": "mrkdwn",
-                "text": f"*Report Title:* {title}\n*Dataset Profile:* `{rows} rows x {cols} columns`"
-            }
-        },
-        {
-            "type": "divider"
-        },
-        {
-            "type": "section",
-            "text": {
-                "type": "mrkdwn",
-                "text": f"*Key Observations:*\n{obs_text}"
-            }
-        },
-        {
-            "type": "context",
-            "elements": [
-                {
-                    "type": "plain_text",
-                    "text": f"Session ID: {session_id} | Powered by CrewAI Multi-Agent BI Platform",
-                    "emoji": True
-                }
-            ]
-        }
-    ]
-    
-    payload = {"blocks": blocks}
-    
-    try:
-        import urllib.request
-        import json
-        req = urllib.request.Request(
-            webhook_url,
-            data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"}
-        )
-        with urllib.request.urlopen(req) as response:
-            res_body = response.read().decode("utf-8")
-        return {"status": "success", "response": res_body}
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Failed to post to Slack: {e}")
 
 
 @app.post("/api/validate-key")
@@ -2924,6 +2841,13 @@ async def get_performance_metrics():
     from config.metrics_tracker import get_metrics
     return get_metrics()
 
+def _mask_secret(val: str) -> str:
+    s = str(val or "")
+    if len(s) <= 8:
+        return "****" if s else ""
+    return f"{s[:4]}...{s[-4:]}"
+
+
 @app.get("/api/config")
 async def get_local_config():
     async with config_lock:
@@ -2941,8 +2865,16 @@ async def get_local_config():
             cfg["CREWLYZE_DATA_DIR"] = str(DATA_DIR)
         if "LOG_LEVEL" not in cfg:
             cfg["LOG_LEVEL"] = os.getenv("LOG_LEVEL", "INFO")
-        
-        return cfg
+
+        # Mask sensitive credentials before returning over HTTP
+        secret_markers = ("KEY", "SECRET", "PASSWORD", "PASS", "TOKEN", "WEBHOOK_URL")
+        masked = {}
+        for k, v in cfg.items():
+            if any(m in k.upper() for m in secret_markers) and isinstance(v, str) and v:
+                masked[k] = _mask_secret(v)
+            else:
+                masked[k] = v
+        return masked
 
 @app.post("/api/config")
 async def save_local_config(
@@ -3648,10 +3580,15 @@ async def export_project_zip(project_id: str):
     )
 
 
+MAX_ZIP_COMPRESSED_BYTES = 100 * 1024 * 1024
+MAX_ZIP_UNCOMPRESSED_BYTES = 250 * 1024 * 1024
+
 @app.post("/api/projects/import-zip")
 async def import_project_zip(file: UploadFile = File(...)):
     """Imports a project from a ZIP file and registers it in the system."""
     zip_contents = await file.read()
+    if len(zip_contents) > MAX_ZIP_COMPRESSED_BYTES:
+        raise HTTPException(status_code=413, detail="ZIP archive exceeds 100 MB limit.")
     zip_buffer = BytesIO(zip_contents)
     
     project_id = uuid.uuid4().hex[:12]
@@ -3663,8 +3600,12 @@ async def import_project_zip(file: UploadFile = File(...)):
     output_dir = None
     try:
         with zipfile.ZipFile(zip_buffer, "r") as zip_file:
-            # Zip Slip check:
+            # Zip Slip & Zip Bomb checks:
+            total_uncompressed = 0
             for member in zip_file.infolist():
+                total_uncompressed += member.file_size
+                if total_uncompressed > MAX_ZIP_UNCOMPRESSED_BYTES:
+                    raise HTTPException(status_code=413, detail="Uncompressed ZIP contents exceed 250 MB limit.")
                 if ".." in member.filename or member.filename.startswith("/") or member.filename.startswith("\\"):
                     raise HTTPException(status_code=400, detail=f"Invalid zip entry: {member.filename}")
                 target_path = (temp_dir / member.filename).resolve()
@@ -3839,13 +3780,7 @@ async def export_project_pptx(project_id: Optional[str] = "new_project_tb_burden
         from pptx.enum.text import PP_ALIGN
         from pptx.enum.shapes import MSO_SHAPE
     except ImportError:
-        import subprocess, sys
-        subprocess.check_call([sys.executable, "-m", "pip", "install", "python-pptx"])
-        from pptx import Presentation
-        from pptx.util import Inches, Pt
-        from pptx.dml.color import RGBColor
-        from pptx.enum.text import PP_ALIGN
-        from pptx.enum.shapes import MSO_SHAPE
+        raise HTTPException(status_code=500, detail="Missing dependency 'python-pptx'. Install it in the server environment.")
 
     with open(results_path, "r", encoding="utf-8") as f:
         data = json.load(f)
@@ -4255,7 +4190,6 @@ async def export_project_pptx(project_id: Optional[str] = "new_project_tb_burden
 # PDF (.pdf) Executive Report Export Engine
 # ---------------------------------------------------------------------------
 
-@app.get("/api/export-pdf")
 @app.get("/api/projects/{project_id}/export-pdf")
 async def export_project_pdf(project_id: Optional[str] = "new_project_tb_burden", theme: str = "dark"):
     """Generates a McKinsey/BCG-style executive PDF report from real LLM agent outputs."""
@@ -4276,15 +4210,7 @@ async def export_project_pdf(project_id: Optional[str] = "new_project_tb_burden"
         from reportlab.lib import colors
         from reportlab.pdfgen import canvas
     except ImportError:
-        import subprocess, sys
-        subprocess.check_call([sys.executable, "-m", "pip", "install", "reportlab"])
-        from reportlab.lib.pagesizes import letter
-        from reportlab.platypus import (
-            SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image, KeepTogether, PageBreak
-        )
-        from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-        from reportlab.lib import colors
-        from reportlab.pdfgen import canvas
+        raise HTTPException(status_code=500, detail="Missing dependency 'reportlab'. Install it in the server environment.")
 
     with open(results_path, "r", encoding="utf-8") as f:
         data = json.load(f)
@@ -4670,6 +4596,82 @@ async def compare_projects(project_a: str, project_b: str):
             "charts": _delta(a["charts_count"], b["charts_count"]),
         }
     }
+
+
+@app.post("/api/projects/{project_id}/orchestrate")
+async def orchestrate_project(project_id: str, request: Request):
+    """Run the assumption-driven 3-agent + deterministic quant/viz orchestration pipeline."""
+    session_dir = get_safe_session_dir(project_id)
+    output_dir = get_safe_output_dir(project_id)
+    if not session_dir.exists():
+        raise HTTPException(status_code=404, detail="Project session not found.")
+
+    body = {}
+    try:
+        raw_body = await request.body()
+        if raw_body:
+            body = json.loads(raw_body)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON request body.")
+
+    project_goal = str(body.get("project_goal") or "")
+    use_llm = bool(body.get("use_llm", True))
+    assumptions_override = body.get("assumptions_override")
+    if assumptions_override is not None and not isinstance(assumptions_override, dict):
+        raise HTTPException(status_code=400, detail="assumptions_override must be a JSON object.")
+    custom_rules = body.get("custom_rules")
+    if custom_rules is not None and not isinstance(custom_rules, list):
+        raise HTTPException(status_code=400, detail="custom_rules must be a JSON list.")
+
+    from workflows.orchestrator import run_agentic_orchestration
+    try:
+        result = await asyncio.to_thread(
+            run_agentic_orchestration,
+            session_dir=session_dir,
+            output_dir=output_dir,
+            session_id=project_id,
+            project_goal=project_goal,
+            use_llm=use_llm,
+            assumptions_override=assumptions_override,
+            custom_rules=custom_rules,
+        )
+        return result
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@app.post("/api/projects/{project_id}/slice")
+async def slice_project_dashboard(project_id: str, request: Request):
+    """Filter cleaned.csv by dimension slicers and recompile KPI cards & Plotly charts."""
+    session_dir = get_safe_session_dir(project_id)
+    body = {}
+    try:
+        raw_body = await request.body()
+        if raw_body:
+            body = json.loads(raw_body)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON request body.")
+
+    filters = body.get("filters") or {}
+    if not isinstance(filters, dict):
+        raise HTTPException(status_code=400, detail="filters must be a JSON object.")
+
+    from workflows.orchestrator import slice_dashboard
+    try:
+        return await asyncio.to_thread(slice_dashboard, session_dir, filters)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@app.get("/api/projects/{project_id}/assumptions")
+async def get_project_assumptions(project_id: str):
+    """Return the persisted SemanticAssumptions contract for a project."""
+    session_dir = get_safe_session_dir(project_id)
+    assumptions_path = session_dir / "assumptions.json"
+    if not assumptions_path.exists():
+        raise HTTPException(status_code=404, detail="Assumptions have not been generated for this project yet.")
+    with open(assumptions_path, "r", encoding="utf-8") as f:
+        return json.load(f)
 
 
 # ---------------------------------------------------------------------------

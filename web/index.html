@@ -534,39 +534,27 @@
             style="width: 14px; height: 14px;"></i> Run in Background</button>
       </div>
 
-      <!-- Stage progress -->
+      <!-- Stage progress (5-Stage Agentic Orchestrator) -->
       <div class="stages-track">
         <div class="stage-item" data-stage="cleaning">
           <div class="stage-dot"></div>
-          <div class="stage-label">Cleaning</div>
+          <div class="stage-label">Clean &amp; Profile</div>
         </div>
-        <div class="stage-item" data-stage="relations">
+        <div class="stage-item" data-stage="assumptions">
           <div class="stage-dot"></div>
-          <div class="stage-label">Relations</div>
+          <div class="stage-label">Assumptions</div>
         </div>
-        <div class="stage-item" data-stage="insights">
+        <div class="stage-item" data-stage="quant">
           <div class="stage-dot"></div>
-          <div class="stage-label">Insights</div>
-        </div>
-        <div class="stage-item" data-stage="predictive">
-          <div class="stage-dot"></div>
-          <div class="stage-label">Predictive ML</div>
-        </div>
-        <div class="stage-item" data-stage="anomaly">
-          <div class="stage-dot"></div>
-          <div class="stage-label">Risk Audit</div>
-        </div>
-        <div class="stage-item" data-stage="trend">
-          <div class="stage-dot"></div>
-          <div class="stage-label">Trends</div>
+          <div class="stage-label">Quant Engine</div>
         </div>
         <div class="stage-item" data-stage="visualization">
           <div class="stage-dot"></div>
-          <div class="stage-label">Visualization</div>
+          <div class="stage-label">BI Dashboard</div>
         </div>
-        <div class="stage-item" data-stage="plotly">
+        <div class="stage-item" data-stage="insights">
           <div class="stage-dot"></div>
-          <div class="stage-label">Charts</div>
+          <div class="stage-label">Decisions &amp; Alerts</div>
         </div>
       </div>
 
@@ -797,21 +785,25 @@
         </div>
 
         <!-- Stat row -->
-        <div class="stats-row" id="statsRow" style="margin-bottom: 20px;"></div>
+        <div class="stats-row" id="statsRow" style="margin-bottom: 16px;"></div>
+
+        <!-- Executive BI KPI Scorecards & Triggered Automation Alerts -->
+        <div id="biExecutiveStrip" style="margin-bottom: 18px;"></div>
 
         <!-- Tabs -->
         <div class="tabs-bar" id="agenticTabsBar" style="margin-bottom: 16px; display: flex; gap: 6px; flex-wrap: wrap;">
-          <button class="tab-btn active" data-tab="cleaning"><i data-lucide="brush"
+          <button class="tab-btn active" data-tab="assumptions"><i data-lucide="compass"
+              style="width: 14px; height: 14px; vertical-align: middle; margin-right: 4px;"></i> Assumptions &amp; Model</button>
+          <button class="tab-btn" data-tab="charts"><i data-lucide="layout-dashboard"
+              style="width: 14px; height: 14px; vertical-align: middle; margin-right: 4px;"></i> BI Dashboard</button>
+          <button class="tab-btn" data-tab="insights"><i data-lucide="lightbulb"
+              style="width: 14px; height: 14px; vertical-align: middle; margin-right: 4px;"></i> Decisions &amp; Alerts</button>
+          <button class="tab-btn" data-tab="cleaning"><i data-lucide="brush"
               style="width: 14px; height: 14px; vertical-align: middle; margin-right: 4px;"></i> Cleaning
             Report</button>
           <button class="tab-btn" data-tab="relations"><i data-lucide="link"
               style="width: 14px; height: 14px; vertical-align: middle; margin-right: 4px;"></i> Relation
             Mapper</button>
-          <button class="tab-btn" data-tab="insights"><i data-lucide="lightbulb"
-              style="width: 14px; height: 14px; vertical-align: middle; margin-right: 4px;"></i> Business
-            Insights</button>
-          <button class="tab-btn" data-tab="charts"><i data-lucide="trending-up"
-              style="width: 14px; height: 14px; vertical-align: middle; margin-right: 4px;"></i> Visualizations</button>
           <button class="tab-btn tab-agent-animated" data-tab="predictive"><i data-lucide="cpu"
               style="width: 14px; height: 14px; vertical-align: middle; margin-right: 4px;"></i> Predictive Auto-ML</button>
           <button class="tab-btn tab-agent-animated" data-tab="anomaly"><i data-lucide="shield-alert"
@@ -824,8 +816,22 @@
 
         <!-- Tab panels -->
         <div class="tab-panels" id="agenticTabPanels">
+          <!-- ASSUMPTIONS & SEMANTIC MODEL -->
+          <div class="tab-panel active" id="panel-assumptions">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px;">
+              <h3 class="panel-title" style="margin: 0;"><i data-lucide="compass"
+                  style="width: 18px; height: 18px; vertical-align: middle; margin-right: 6px;"></i> Semantic Model &amp; Cleaned-Data Assumptions</h3>
+              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <label for="overridePrimaryKpiSelect" style="font-size: 0.78rem; color: var(--text-secondary);">Primary KPI:</label>
+                <select id="overridePrimaryKpiSelect" style="background: rgba(255,255,255,0.06); color: #fff; border: 1px solid var(--border-mid); border-radius: 6px; padding: 5px 10px; font-size: 0.8rem;"></select>
+                <button id="reOrchestrateBtn" class="btn-primary btn-sm" style="font-size: 0.78rem; padding: 5px 12px;">Re-Orchestrate</button>
+              </div>
+            </div>
+            <div id="assumptionsContent"></div>
+          </div>
+
           <!-- CLEANING REPORT -->
-          <div class="tab-panel active" id="panel-cleaning">
+          <div class="tab-panel" id="panel-cleaning">
             <h3 class="panel-title"><i data-lucide="brush"
                 style="width: 18px; height: 18px; vertical-align: middle; margin-right: 6px;"></i> Data Cleaning Audit
               Trail</h3>
@@ -877,6 +883,7 @@
               </h3>
               <button id="toggleGridLayoutBtn" class="btn-secondary btn-sm" style="display: flex; align-items: center; gap: 4px; font-size: 0.75rem;"><i data-lucide="layout-grid" style="width: 14px; height: 14px;"></i> Toggle Grid Layout</button>
             </div>
+            <div id="biSlicersBar" class="hidden" style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:14px; padding:10px 14px; background:rgba(255,255,255,0.03); border:1px solid var(--border-low); border-radius:8px;"></div>
             <div id="plotlyChartsWrap" class="charts-grid"></div>
             <div id="pngChartsWrap" class="png-charts-wrap hidden">
               <h4 class="sub-title"><i data-lucide="image"

@@ -54,36 +54,24 @@ Once a project dataset is ingested, Crewlyze offers two complementary, non-block
 The core analysis pipeline coordinates 7 specialized AI agents in sequence:
 
 ```
-[Raw Ingestion] ➔ [1. Cleaner] ➔ [2. Relations] ➔ [3. Visualizer] ➔ [4. Insights] ➔ [5. Anomaly] ➔ [6. Trend] ➔ [7. Predictive]
-                                       │
-                                       ▼
-                       [Direct Fast-Execution Visuals Engine]
+[Raw Ingestion] ➔ [1. Clean & Profile (Python)] ➔ [2. Semantic Modeler (modeler.py)] ➔ [3. Quant Engine (Python)] ➔ [4. BI Visualizer (visualizer.py)] ➔ [5. Decisions & Alerts (insights.py)]
 ```
 
-1. **🧹 Data Quality & Profiling Agent (`agents/cleaner.py`)**:
-   - Evaluates missingness density (>60% threshold removal), imputes numeric/categorical nulls, standardizes headers, and strips formatting anomalies.
-   - Generates the `diff` summary between original and cleaned dataset shapes.
+1. **🧹 Clean & Semantic Profiling (Deterministic Python)**:
+   - Runs `auto_coerce_types()` to standardize dates, currency, percentages, and booleans, and classifies columns into `metric`, `dimension`, `datetime`, or `identifier`.
 
-2. **🔗 Relationship & Correlation Analyst (`agents/relation.py`)**:
-   - Executes direct Python correlation matrices without stalling in multi-minute LLM loops.
-   - Maps strong, moderate, and non-linear associations between features.
+2. **🧭 Semantic Modeler & Assumption Architect (`agents/modeler.py`)**:
+   - Works on the **cleaned dataset** to produce an auditable `SemanticAssumptions` JSON contract: `primary_kpi`, `time_column`, `excluded_identifiers` (preventing ID summation), `SUM`/`AVG` rules, and working hypotheses.
+   - Supports live user overrides via `POST /api/projects/{project_id}/orchestrate`.
 
-3. **🎨 Visual Intelligence Agent (`agents/visualizer.py`)**:
-   - Writes and executes clean, styled Matplotlib/Seaborn plotting code in an isolated subprocess.
-   - Produces high-resolution chart PNGs saved to `outputs/<session_id>/`.
+3. **⚡ Deterministic Quant Engine (Pure Python)**:
+   - Driven by the validated assumptions: computes KPI stats, non-ID correlations, segment breakdowns, 1.5× IQR anomaly audits, and temporal trends in `<1s`.
 
-4. **💼 Strategic Business Insights Agent (`agents/insights.py`)**:
-   - Synthesizes findings into McKinsey-style consulting takeaways.
-   - Formulates **Observation ➔ Business Implication ➔ Actionable Strategy** pillars with risk alerts.
+4. **📊 BI Visualization Architect (`agents/visualizer.py`)**:
+   - Designs a structured JSON Dashboard Specification (KPI Scorecards + interactive charts) compiled safely into Plotly figures and PNGs without `exec()`, with live cross-filtering via `POST /api/projects/{project_id}/slice`.
 
-5. **🚨 Anomaly & Risk Auditor Agent (`agents/anomaly.py`)**:
-   - Evaluates IQR distribution spreads and Z-score thresholds to detect data spikes, fraudulent entries, and operational drift.
-
-6. **📈 Temporal Trend Analyst Agent (`agents/trend.py`)**:
-   - Evaluates date-stamped and time-indexed columns to determine directional momentum, growth velocity, and trajectory slopes.
-
-7. **🤖 Predictive Auto-ML Specialist Agent (`agents/predictive.py`)**:
-   - Trains automated machine learning models to rank feature importances and isolate primary business drivers.
+5. **💼 Executive Decisions & Automation Advisor (`agents/insights.py`)**:
+   - Synthesizes assumptions, quant findings, and dashboard visuals into concrete business actions and evaluates threshold rules (`triggered_alerts`) for Slack, Discord, Email, and Webhook dispatch.
 
 ---
 

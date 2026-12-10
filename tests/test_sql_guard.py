@@ -64,3 +64,18 @@ def test_sql_guard_blocks_mutating_statements():
         res = validate_and_execute_sql(q, df)
         assert res["success"] is False
         assert "Security Error" in res["error"]
+
+
+def test_relational_sql_blocks_duckdb_file_access():
+    from tools.db_tools import execute_relational_sql_query
+    tables = {"orders": pd.DataFrame({"id": [1, 2], "amount": [50, 75]})}
+
+    for dangerous in [
+        "COPY orders TO 'out.csv'",
+        "SELECT * FROM read_csv('secret.csv')",
+        "SELECT * FROM read_parquet('secret.parquet')",
+        "PRAGMA show_tables",
+    ]:
+        res = execute_relational_sql_query(tables, dangerous)
+        assert res["success"] is False
+        assert "Security Error" in res["error"]
