@@ -13,9 +13,28 @@ from api.shared import (
     load_or_init_context_studio,
     load_or_init_notebook,
     load_session_dataframe,
+    load_session_tables,
 )
 
 router = APIRouter(tags=["published-app"])
+
+
+def _evaluate_app_alerts(kpis: list[dict[str, Any]], df_rows: int) -> list[dict[str, Any]]:
+    alerts = []
+    if df_rows == 0:
+        alerts.append({
+            "severity": "warning",
+            "action": "Current slicer filter returned 0 matching rows.",
+        })
+    for k in kpis:
+        val = k.get("value")
+        metric = str(k.get("metric") or "")
+        if isinstance(val, (int, float)) and val < 0:
+            alerts.append({
+                "severity": "critical",
+                "action": f"Negative {k.get('aggregation', 'SUM')} detected for '{metric}': {val}",
+            })
+    return alerts
 
 
 def _extract_app_payload(project_id: str, dag: Any, model: Any, df_rows: int, df_cols: int) -> dict[str, Any]:
@@ -30,6 +49,7 @@ def _extract_app_payload(project_id: str, dag: Any, model: Any, df_rows: int, df
                 "cell_id": cell.id,
                 "name": cell.name,
                 "label": cell.config.get("label", cell.name),
+                "input_type": cell.config.get("input_type", "select"),
                 "options": cell.config.get("options", ["ALL"]),
                 "value": cell.config.get("value", "ALL"),
             })
@@ -49,13 +69,18 @@ def _extract_app_payload(project_id: str, dag: Any, model: Any, df_rows: int, df
                 "fig_json": out.get("fig_json") or {"data": [], "layout": {}},
             })
 
+    filtered_cell = dag.get_cell("filtered_data")
+    active_rows = (filtered_cell.output_summary or {}).get("rows", df_rows) if filtered_cell else df_rows
+
     return {
         "project_id": project_id,
-        "rows_count": df_rows,
+        "rows_count": active_rows,
+        "total_rows": df_rows,
         "cols_count": df_cols,
         "inputs": inputs,
         "kpi_cards": kpis,
         "charts": charts,
+        "alerts": _evaluate_app_alerts(kpis, active_rows),
         "semantic_model": model.to_dict(),
     }
 
@@ -87,12 +112,13 @@ async def slice_published_app(project_id: str, request: Request):
             cell.config["value"] = values[cell.name]
             dirty_ids.append(cell.id)
 
+    tables = load_session_tables(session_dir, df)
     executed: list[str] = []
     if dirty_ids:
         for did in dirty_ids:
-            executed.extend(dag.run({"dataset": df}, dirty_cell_id=did))
+            executed.extend(dag.run(tables, dirty_cell_id=did))
     else:
-        executed = dag.run({"dataset": df})
+        executed = dag.run(tables)
 
     dag.save(session_dir / "notebook.json")
     payload = _extract_app_payload(project_id, dag, model, len(df), len(df.columns))

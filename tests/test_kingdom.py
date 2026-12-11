@@ -75,6 +75,8 @@ def test_kingdom_api_notebook_context_threads_and_app_slice():
     pid = "test_kingdom_api_1"
     sdir = get_safe_session_dir(pid)
     sdir.mkdir(parents=True, exist_ok=True)
+    for stale in ("semantic_model.json", "notebook.json"):
+        (sdir / stale).unlink(missing_ok=True)
     _sample_df().to_csv(sdir / "cleaned.csv", index=False)
 
     # 1. Notebook auto-scaffold & load
@@ -120,3 +122,63 @@ def test_kingdom_api_notebook_context_threads_and_app_slice():
     assert slice_resp.status_code == 200
     kpis = {k["metric"]: k["value"] for k in slice_resp.json()["kpi_cards"]}
     assert kpis["revenue"] == 1100.0
+
+
+def test_kingdom_multitable_join_date_slicer_and_alerts():
+    client = TestClient(app)
+    pid = "test_kingdom_multi_2"
+    sdir = get_safe_session_dir(pid)
+    sdir.mkdir(parents=True, exist_ok=True)
+    for stale in ("semantic_model.json", "notebook.json"):
+        (sdir / stale).unlink(missing_ok=True)
+
+    df_main = pd.DataFrame({
+        "order_date": pd.to_datetime(["2026-01-10", "2026-02-15", "2026-03-20"]),
+        "region": ["North", "South", "North"],
+        "revenue": [100.0, 250.0, 400.0],
+    })
+    df_targets = pd.DataFrame({
+        "region": ["North", "South"],
+        "target": [450.0, 300.0],
+    })
+    df_main.to_csv(sdir / "cleaned.csv", index=False)
+    df_targets.to_csv(sdir / "targets.csv", index=False)
+
+    # 1. Auto-scaffold includes date_from and date_to slicers
+    app_resp = client.get(f"/api/projects/{pid}/app")
+    assert app_resp.status_code == 200
+    input_names = [i["name"] for i in app_resp.json()["inputs"]]
+    assert "date_from" in input_names and "date_to" in input_names
+
+    # 2. Slice by date range
+    slice_resp = client.post(
+        f"/api/projects/{pid}/app/slice",
+        json={"values": {"date_from": "2026-02-01", "date_to": "2026-03-31"}},
+    )
+    assert slice_resp.status_code == 200
+    assert slice_resp.json()["rows_count"] == 2
+    kpis = {k["metric"]: k["value"] for k in slice_resp.json()["kpi_cards"]}
+    assert kpis["revenue"] == 650.0
+
+    # 3. Empty slice triggers warning alert
+    empty_resp = client.post(
+        f"/api/projects/{pid}/app/slice",
+        json={"values": {"date_from": "2027-01-01"}},
+    )
+    assert empty_resp.status_code == 200
+    assert empty_resp.json()["rows_count"] == 0
+    assert any(a["severity"] == "warning" for a in empty_resp.json()["alerts"])
+
+    # 4. Multi-table SQL join cell against `dataset` + `targets`
+    join_resp = client.post(
+        f"/api/projects/{pid}/notebook/cell",
+        json={
+            "cell_type": "sql",
+            "name": "region_vs_target",
+            "source": "SELECT d.region, SUM(d.revenue) AS actual, MAX(t.target) AS target FROM dataset d JOIN targets t ON d.region = t.region GROUP BY 1",
+        },
+    )
+    assert join_resp.status_code == 200
+    joined = next(c for c in join_resp.json()["cells"] if c["name"] == "region_vs_target")
+    assert joined["last_error"] is None
+    assert joined["output_summary"]["rows"] == 2

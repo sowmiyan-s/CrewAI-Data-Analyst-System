@@ -68,6 +68,22 @@ def load_or_init_context_studio(session_dir: Path, df: pd.DataFrame) -> Semantic
     return model
 
 
+def load_session_tables(session_dir: Path, primary_df: pd.DataFrame) -> dict[str, pd.DataFrame]:
+    """Load `dataset` plus all CSV tables in session_dir for multi-table DuckDB SQL joins."""
+    tables: dict[str, pd.DataFrame] = {"dataset": primary_df}
+    for csv_file in sorted(session_dir.glob("*.csv")):
+        stem = csv_file.stem
+        if stem in ("original", "original_upload", "cleaned"):
+            continue
+        safe_name = re.sub(r"[^a-zA-Z0-9_]", "_", stem)
+        if safe_name and safe_name not in tables:
+            try:
+                tables[safe_name] = read_csv_robust(str(csv_file))
+            except Exception:
+                pass
+    return tables
+
+
 def load_or_init_notebook(session_dir: Path, df: pd.DataFrame, model: SemanticModel) -> NotebookDAG:
     """Load notebook.json or scaffold + execute a starter Hex-style DAG."""
     nb_path = session_dir / "notebook.json"
@@ -75,6 +91,6 @@ def load_or_init_notebook(session_dir: Path, df: pd.DataFrame, model: SemanticMo
         return NotebookDAG.load(nb_path)
 
     dag = scaffold_notebook(df, model)
-    dag.run({"dataset": df})
+    dag.run(load_session_tables(session_dir, df))
     dag.save(nb_path)
     return dag

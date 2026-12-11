@@ -14,6 +14,7 @@ from api.shared import (
     load_or_init_context_studio,
     load_or_init_notebook,
     load_session_dataframe,
+    load_session_tables,
 )
 from engine.dag import Cell
 
@@ -65,7 +66,7 @@ async def run_notebook(project_id: str, request: Request):
             cell.config.update(updates["config"])
         dirty_cell_id = cell.id
 
-    executed = dag.run({"dataset": df}, dirty_cell_id=dirty_cell_id)
+    executed = dag.run(load_session_tables(session_dir, df), dirty_cell_id=dirty_cell_id)
     dag.save(session_dir / "notebook.json")
     return {"executed": executed, **dag.to_dict()}
 
@@ -90,7 +91,7 @@ async def add_notebook_cell(project_id: str, request: Request):
         config=dict(body.get("config") or {}),
     )
     dag.cells.append(cell)
-    executed = dag.run({"dataset": df}, dirty_cell_id=cell.id)
+    executed = dag.run(load_session_tables(session_dir, df), dirty_cell_id=cell.id)
     dag.save(session_dir / "notebook.json")
     return {"added": cell.id, "executed": executed, **dag.to_dict()}
 

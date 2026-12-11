@@ -55,7 +55,14 @@ def profile_dataframe(df: pd.DataFrame) -> dict[str, Any]:
         elif pd.api.types.is_numeric_dtype(s) and not pd.api.types.is_bool_dtype(s):
             role = "metric"
         else:
-            role = "dimension"
+            # Detect ISO/standard date strings when loading pre-saved CSVs
+            sample = s.dropna().astype(str).head(20)
+            is_date_str = False
+            if not sample.empty and re.search(r"date|time|month|year|day|period", str(col), re.IGNORECASE):
+                parsed = pd.to_datetime(sample, errors="coerce")
+                if parsed.notna().mean() >= 0.8:
+                    is_date_str = True
+            role = "datetime" if is_date_str else "dimension"
         columns_meta[str(col)] = {
             "dtype": str(s.dtype),
             "role_hint": role,

@@ -41,6 +41,24 @@ def scaffold_notebook(df: pd.DataFrame, model: SemanticModel, project_goal: str 
             quoted_col = f'"{dim}"'
             where_clauses.append(f"({{{{{pname}}}}} IS NULL OR CAST({quoted_col} AS VARCHAR) = {{{{{pname}}}}})")
 
+    # 1b. Date-range input slicer cells if time_column exists
+    if model.time_column and model.time_column in df.columns:
+        tcol_q = f'"{model.time_column}"'
+        cells.append(Cell(
+            id="cell_date_from",
+            name="date_from",
+            cell_type="input",
+            config={"label": f"{model.time_column} From", "input_type": "date", "value": ""},
+        ))
+        cells.append(Cell(
+            id="cell_date_to",
+            name="date_to",
+            cell_type="input",
+            config={"label": f"{model.time_column} To", "input_type": "date", "value": ""},
+        ))
+        where_clauses.append(f"({{{{date_from}}}} IS NULL OR CAST({tcol_q} AS VARCHAR) >= {{{{date_from}}}})")
+        where_clauses.append(f"({{{{date_to}}}} IS NULL OR CAST({tcol_q} AS VARCHAR) <= {{{{date_to}}}})")
+
     # 2. Core SQL filtering cell
     where_sql = f"\nWHERE {' AND '.join(where_clauses)}" if where_clauses else ""
     cells.append(Cell(

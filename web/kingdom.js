@@ -45,7 +45,7 @@
     const appKpis = $('kingdomAppKpis');
     const appCharts = $('kingdomAppCharts');
 
-    // 1. Slicers
+    // 1. Slicers (Dropdown + Date Range)
     const inputs = data.inputs || [];
     if (appSlicers) {
       if (!inputs.length) {
@@ -53,14 +53,25 @@
       } else {
         appSlicers.innerHTML = `
           <span style="font-size:0.75rem; font-weight:600; color:var(--text-secondary); text-transform:uppercase;">Slicers:</span>
-          ${inputs.map(inp => `
-            <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.8rem; color:#e4e4e7;">
-              <span>${esc(inp.label)}</span>
-              <select class="kingdom-slicer-sel" data-name="${esc(inp.name)}" style="background:rgba(255,255,255,0.06); color:#fff; border:1px solid var(--border-mid); border-radius:6px; padding:4px 8px;">
-                ${(inp.options || ['ALL']).map(o => `<option value="${esc(o)}" ${o === inp.value ? 'selected' : ''}>${esc(o)}</option>`).join('')}
-              </select>
-            </label>
-          `).join('')}
+          ${inputs.map(inp => {
+            if (inp.input_type === 'date') {
+              return `
+                <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.8rem; color:#e4e4e7;">
+                  <span>${esc(inp.label)}</span>
+                  <input type="date" class="kingdom-slicer-sel" data-name="${esc(inp.name)}" value="${esc(inp.value || '')}" style="background:rgba(255,255,255,0.06); color:#fff; border:1px solid var(--border-mid); border-radius:6px; padding:4px 8px;" />
+                </label>
+              `;
+            }
+            return `
+              <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.8rem; color:#e4e4e7;">
+                <span>${esc(inp.label)}</span>
+                <select class="kingdom-slicer-sel" data-name="${esc(inp.name)}" style="background:rgba(255,255,255,0.06); color:#fff; border:1px solid var(--border-mid); border-radius:6px; padding:4px 8px;">
+                  ${(inp.options || ['ALL']).map(o => `<option value="${esc(o)}" ${o === inp.value ? 'selected' : ''}>${esc(o)}</option>`).join('')}
+                </select>
+              </label>
+            `;
+          }).join('')}
+          <span style="font-size:0.74rem; color:var(--text-secondary); margin-left:auto;">${(data.rows_count ?? 0).toLocaleString()} active rows</span>
         `;
         appSlicers.querySelectorAll('.kingdom-slicer-sel').forEach(sel => {
           sel.addEventListener('change', async () => {
@@ -78,6 +89,17 @@
           });
         });
       }
+    }
+
+    // 1b. Alerts Banner
+    const appAlerts = $('kingdomAppAlerts');
+    const alerts = data.alerts || [];
+    if (appAlerts) {
+      appAlerts.innerHTML = alerts.map(a => `
+        <div style="padding:8px 12px; border-radius:8px; margin-bottom:6px; font-size:0.82rem; background:${a.severity === 'critical' ? 'rgba(239,68,68,0.12)' : 'rgba(245,158,11,0.12)'}; border:1px solid ${a.severity === 'critical' ? 'rgba(239,68,68,0.4)' : 'rgba(245,158,11,0.4)'}; color:#f4f4f5;">
+          <strong style="text-transform:uppercase; font-size:0.72rem; margin-right:6px;">[${esc(a.severity)}]</strong>${esc(a.action)}
+        </div>
+      `).join('');
     }
 
     // 2. KPI Cards
@@ -273,16 +295,28 @@
         });
         const data = await resp.json();
         const card = document.createElement('div');
+        const chartDivId = `threadPlot_${Date.now()}`;
         card.style.cssText = 'background:rgba(255,255,255,0.03); border:1px solid var(--border-low); border-radius:10px; padding:14px; margin-bottom:12px;';
         card.innerHTML = `
           <div style="font-weight:700; color:#fff; margin-bottom:6px;">Q: ${esc(data.question)}</div>
           <div style="font-size:0.86rem; color:#e4e4e7; margin-bottom:8px;">${esc(data.answer)}</div>
           <pre style="background:#09090b; padding:8px; border-radius:6px; font-size:0.75rem; color:#38bdf8; overflow-x:auto;">${esc(data.sql)}</pre>
+          <div id="${chartDivId}" style="width:100%; height:260px; margin-top:8px;"></div>
           <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px;">
             <span style="font-size:0.74rem; color:var(--text-secondary);">${data.rows || 0} rows returned</span>
             <button class="btn-primary btn-xs kingdom-pin-btn">Pin to BI App</button>
           </div>
         `;
+        out.prepend(card);
+        if (window.Plotly && data.chart && data.chart.fig_json) {
+          Plotly.newPlot(chartDivId, data.chart.fig_json.data || [], {
+            ...(data.chart.fig_json.layout || {}),
+            paper_bgcolor: 'transparent',
+            plot_bgcolor: 'transparent',
+            font: { color: '#d4d4d8', size: 11 },
+            margin: { t: 28, r: 16, b: 40, l: 48 },
+          }, { responsive: true, displayModeBar: false });
+        }
         const pinBtn = card.querySelector('.kingdom-pin-btn');
         if (pinBtn && data.pin_cells) {
           pinBtn.onclick = async () => {
@@ -299,7 +333,6 @@
             }
           };
         }
-        out.prepend(card);
         input.value = '';
       } finally {
         askBtn.disabled = false;
@@ -330,22 +363,54 @@
 
     if (enterBtn) enterBtn.addEventListener('click', openKingdomWorkspace);
 
+    const backBtn = $('kingdomBackToHubBtn');
+    if (backBtn) {
+      backBtn.addEventListener('click', () => {
+        if (typeof window.switchSection === 'function') window.switchSection('hub');
+        else if (areaKingdom) areaKingdom.classList.add('hidden');
+      });
+    }
+    const pdfBtn = $('kingdomExportPdfBtn');
+    if (pdfBtn) pdfBtn.addEventListener('click', () => {
+      const pid = getActiveProjectId();
+      if (pid) window.open(`/api/projects/${encodeURIComponent(pid)}/export-pdf`, '_blank');
+    });
+    const pptxBtn = $('kingdomExportPptxBtn');
+    if (pptxBtn) pptxBtn.addEventListener('click', () => {
+      const pid = getActiveProjectId();
+      if (pid) window.open(`/api/projects/${encodeURIComponent(pid)}/export-pptx`, '_blank');
+    });
+
     if (addCellBtn) {
       addCellBtn.addEventListener('click', async () => {
         const pid = getActiveProjectId();
         const ctype = $('kingdomNewCellType')?.value || 'sql';
         if (!pid) return;
-        const source = ctype === 'sql'
-          ? 'SELECT * FROM dataset LIMIT 25'
-          : (ctype === 'python' ? 'result = dataset.describe().reset_index()' : '');
+        let payload = { cell_type: ctype, source: '' };
+        if (ctype === 'sql') {
+          payload.source = 'SELECT * FROM dataset LIMIT 25';
+        } else if (ctype === 'python') {
+          payload.source = 'result = dataset.describe().reset_index()';
+        } else if (ctype === 'chart') {
+          const cs = await (await fetch(`/api/projects/${encodeURIComponent(pid)}/context-studio`)).json();
+          const roles = cs.column_roles || {};
+          const dim = Object.keys(roles).find(k => roles[k] === 'dimension') || Object.keys(roles)[0];
+          const met = cs.primary_kpi || Object.keys(roles).find(k => roles[k] === 'metric');
+          payload.config = { source_cell: 'filtered_data', chart_type: 'bar', x: dim, y: met, title: `${met || 'Count'} by ${dim}` };
+        } else if (ctype === 'kpi') {
+          const cs = await (await fetch(`/api/projects/${encodeURIComponent(pid)}/context-studio`)).json();
+          const met = cs.primary_kpi || Object.keys(cs.column_roles || {})[0];
+          payload.config = { source_cell: 'filtered_data', metric: met, aggregation: 'SUM', label: `SUM of ${met}` };
+        }
         const r = await fetch(`/api/projects/${encodeURIComponent(pid)}/notebook/cell`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ cell_type: ctype, source })
+          body: JSON.stringify(payload)
         });
         if (r.ok) {
           const updated = await r.json();
           renderNotebookCells(updated.cells || [], pid);
+          loadPublishedApp(pid);
         }
       });
     }

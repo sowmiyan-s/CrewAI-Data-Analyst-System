@@ -642,10 +642,16 @@
             <button class="tab-btn kingdom-subtab-btn" data-ktab="context">🧭 Context Studio</button>
             <button class="tab-btn kingdom-subtab-btn" data-ktab="threads">💬 Governed Threads</button>
           </div>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <button id="kingdomExportPdfBtn" class="btn-secondary btn-xs" style="padding:5px 10px; font-size:0.76rem;">📄 PDF</button>
+            <button id="kingdomExportPptxBtn" class="btn-secondary btn-xs" style="padding:5px 10px; font-size:0.76rem;">📊 PPTX</button>
+            <button id="kingdomBackToHubBtn" class="btn-ghost btn-xs" style="padding:5px 10px; font-size:0.76rem; border:1px solid var(--border-mid);">← Hub</button>
+          </div>
         </div>
 
         <div id="kingdomPanel-app" class="kingdom-subpanel">
           <div id="kingdomAppSlicers" style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:14px;"></div>
+          <div id="kingdomAppAlerts" style="margin-bottom:12px;"></div>
           <div id="kingdomAppKpis" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px; margin-bottom:16px;"></div>
           <div id="kingdomAppCharts" class="charts-grid"></div>
         </div>
@@ -655,6 +661,8 @@
             <select id="kingdomNewCellType" style="background:#09090b; color:#fff; border:1px solid var(--border-mid); border-radius:6px; padding:6px 10px; font-size:0.8rem;">
               <option value="sql">SQL Cell (DuckDB)</option>
               <option value="python">Python Cell (Pandas)</option>
+              <option value="chart">Chart Cell (Plotly)</option>
+              <option value="kpi">KPI Scorecard Cell</option>
             </select>
             <button id="kingdomAddCellBtn" class="btn-primary btn-sm">+ Add Cell</button>
           </div>
