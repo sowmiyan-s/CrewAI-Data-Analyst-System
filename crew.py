@@ -1102,8 +1102,8 @@ def run_crew(
 
 
 if __name__ == "__main__":
-    default_path = (Path.cwd() / "data" / "TB_Burden_Country.csv").resolve()
-    path = input(f"Enter the path to your CSV file (default: {default_path.name}): ") or str(default_path)
-    report = run_crew(path, session_id="cli")
-    if report:
-        print("\nAnalysis Complete.")
+    path = input("Enter the path to your CSV file: ").strip()
+    if path:
+        report = run_crew(path, session_id="cli")
+        if report:
+            print("\nAnalysis Complete.")

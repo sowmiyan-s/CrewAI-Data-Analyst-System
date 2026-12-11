@@ -138,6 +138,50 @@ def _build_followups(df: pd.DataFrame, model: SemanticModel) -> list[str]:
     return suggestions[:3]
 
 
+def _build_thread_tools(
+    all_tables: dict[str, pd.DataFrame],
+    model: SemanticModel,
+    emit_fn: Callable[[str, str, Optional[dict[str, Any]]], None],
+    captured: dict[str, Any],
+) -> list[Any]:
+    """Create live CrewAI/LangChain-compatible tools bound to the project's DuckDB tables & Context Studio."""
+    from crewai.tools import tool
+
+    @tool("inspect_duckdb_tables")
+    def inspect_duckdb_tables() -> str:
+        """Inspect all available DuckDB tables, row counts, column names, and data types."""
+        emit_fn("tool_inspect_tables", f"Tool call: inspecting {len(all_tables)} DuckDB table(s).", None)
+        summary = {
+            name: {
+                "rows": int(len(tdf)),
+                "columns": {str(c): str(tdf[c].dtype) for c in tdf.columns},
+            }
+            for name, tdf in all_tables.items()
+        }
+        return json.dumps(summary)
+
+    @tool("read_context_studio")
+    def read_context_studio() -> str:
+        """Read governed Context Studio rules, primary KPI, excluded identifier columns, and glossary."""
+        emit_fn("tool_context_studio", "Tool call: reading Context Studio semantic rules.", None)
+        return json.dumps(model.to_dict())
+
+    @tool("execute_duckdb_query")
+    def execute_duckdb_query(sql_query: str) -> str:
+        """Execute a read-only DuckDB SELECT query against project tables and return real rows."""
+        emit_fn("tool_run_sql", f"Tool call: executing DuckDB SQL.", {"sql": sql_query})
+        try:
+            df_out = execute_sql_cell(sql_query, all_tables)
+            captured["sql"] = sql_query
+            captured["df"] = df_out
+            preview = df_out.head(25).replace([float("inf"), float("-inf")], float("nan")).fillna("").to_dict(orient="records")
+            return json.dumps({"rows": int(len(df_out)), "columns": list(df_out.columns), "preview": preview})
+        except Exception as exc:
+            return json.dumps({"error": str(exc)})
+
+    return [inspect_duckdb_tables, read_context_studio, execute_duckdb_query]
+
+
 def run_thread_query(
     question: str,
     df: pd.DataFrame,
@@ -147,8 +191,8 @@ def run_thread_query(
     on_step: Optional[Callable[[str, dict[str, Any]], None]] = None,
 ) -> dict[str, Any]:
     """
-    Answer a natural-language business question grounded strictly in Context Studio
-    and execute the generated DuckDB SQL + chart deterministically against real tables.
+    Answer a natural-language business question using real-time tool calling
+    grounded in Context Studio and DuckDB, returning auditable SQL + charts.
     """
     def _emit(step: str, detail: str, extra: Optional[dict[str, Any]] = None) -> None:
         if on_step:
@@ -159,36 +203,41 @@ def run_thread_query(
 
     _emit("inspecting_schema", f"Inspecting {len(all_tables)} table(s) and Context Studio rules ({len(df):,} rows).")
     plan = _deterministic_thread_plan(question, df, model)
+    captured: dict[str, Any] = {}
 
     if use_llm:
-        _emit("generating_sql", "Drafting governed DuckDB SQL and chart spec from Context Studio...")
+        _emit("generating_sql", "Running tool-calling Threads agent against Context Studio & DuckDB...")
         try:
             from crewai import Agent, Crew, LLM, Task
             from config.llm_config import get_llm_params
 
+            tools = _build_thread_tools(all_tables, model, _emit, captured)
             agent = Agent(
                 name="Threads Governed Analyst",
-                role="Translate natural-language questions into governed DuckDB SQL and chart specs",
-                goal="Use ONLY Context Studio columns/rules to produce valid DuckDB SELECT SQL and a chart spec JSON.",
-                backstory="You are Hex Threads: every answer is backed by auditable DuckDB SQL and real computed values.",
+                role="Real-time data analyst using DuckDB SQL and Context Studio tools",
+                goal="Call tools to inspect tables, obey Context Studio rules, verify SQL results, and return factual JSON.",
+                backstory="You are Hex Threads: you verify every number with execute_duckdb_query before answering.",
+                tools=tools,
                 allow_delegation=False,
                 llm=LLM(**get_llm_params()),
-                max_iter=1,
+                max_iter=3,
                 verbose=False,
             )
             prompt = (
                 f"Question: {question}\n"
-                f"Available DuckDB tables and columns: {json.dumps(table_schemas)}\n"
-                f"Context Studio Semantic Model: {json.dumps(model.to_dict(), indent=2)}\n\n"
-                "Return ONLY JSON with keys: `answer` (factual 1-2 sentence summary), `sql` (read-only DuckDB SELECT query), "
-                "and `chart` ({title, chart_type: bar|line|scatter|box|histogram, x, y, aggregation: sum|avg})."
+                f"Available DuckDB tables: {json.dumps(table_schemas)}\n"
+                f"Context Studio: {json.dumps(model.to_dict(), indent=2)}\n\n"
+                "Use `execute_duckdb_query` to run and verify your read-only SELECT query, then return ONLY JSON with keys: "
+                "`answer` (factual summary quoting real values), `sql` (the verified SELECT query), and "
+                "`chart` ({title, chart_type: bar|line|scatter|box|histogram, x, y, aggregation: sum|avg})."
             )
             task = Task(agent=agent, description=prompt, expected_output="Valid JSON with answer, sql, and chart.")
             Crew(agents=[agent], tasks=[task], cache=False, verbose=False).kickoff()
             raw = str(getattr(getattr(task, "output", None), "raw", "") or getattr(task, "output", "") or "")
             parsed = _extract_json(raw)
-            if parsed and parsed.get("sql"):
-                plan["sql"] = str(parsed["sql"])
+            if parsed:
+                if parsed.get("sql"):
+                    plan["sql"] = str(parsed["sql"])
                 if parsed.get("answer"):
                     plan["answer"] = str(parsed["answer"])
                 if isinstance(parsed.get("chart"), dict):
@@ -198,12 +247,15 @@ def run_thread_query(
     else:
         _emit("generating_sql", "Compiled governed DuckDB SQL from Context Studio.")
 
-    _emit("executing_sql", f"Executing DuckDB SQL against live data...", {"sql": plan["sql"]})
-    try:
-        res_df = execute_sql_cell(plan["sql"], all_tables)
-    except Exception:
-        plan = _deterministic_thread_plan(question, df, model)
-        res_df = execute_sql_cell(plan["sql"], all_tables)
+    _emit("executing_sql", "Executing verified DuckDB SQL against live data...", {"sql": plan["sql"]})
+    if captured.get("sql") == plan["sql"] and isinstance(captured.get("df"), pd.DataFrame):
+        res_df = captured["df"]
+    else:
+        try:
+            res_df = execute_sql_cell(plan["sql"], all_tables)
+        except Exception:
+            plan = _deterministic_thread_plan(question, df, model)
+            res_df = execute_sql_cell(plan["sql"], all_tables)
 
     if not plan.get("answer"):
         plan["answer"] = _summarize_real_dataframe(

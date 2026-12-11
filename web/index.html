@@ -573,61 +573,106 @@
       <!-- ───────────────── SECTION 0: WORKSPACE HUB (SELECT MODE) ───────────────── -->
       <div id="areaHub" class="section-area active">
         <div
-          style="display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 20px; text-align: center; max-width: 800px; margin: 0 auto; gap: 32px;">
+          style="display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 36px 20px; text-align: center; max-width: 1020px; margin: 0 auto; gap: 28px;">
           <div>
             <h2 style="font-size: 1.8rem; font-weight: 700; margin: 0 0 10px 0; color: #fff;">Choose Your Workspace Mode
             </h2>
             <p
-              style="color: var(--text-secondary); max-width: 540px; margin: 0 auto; font-size: 0.95rem; line-height: 1.5;">
-              Select how you would like to interact with the project dataset. Switch modes at any time.
+              style="color: var(--text-secondary); max-width: 580px; margin: 0 auto; font-size: 0.95rem; line-height: 1.5;">
+              Select any workspace module to interact with your live project data. Switch modules at any time.
             </p>
           </div>
 
           <div class="hub-cards-grid"
-            style="display: flex; gap: 20px; width: 100%; justify-content: center; flex-wrap: wrap; margin-top: 10px;">
+            style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; width: 100%; margin-top: 6px;">
             <!-- Card 1: Crew Chat -->
             <div class="hub-card" id="btnEnterChat"
-              style="flex: 1; min-width: 240px; max-width: 320px; background: var(--bg-elevated); border: 1px solid var(--border-mid); border-radius: var(--r-lg); padding: 24px 20px; text-align: center; cursor: pointer; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); display: flex; flex-direction: column; align-items: center; gap: 16px;">
+              style="background: var(--bg-elevated); border: 1px solid var(--border-mid); border-radius: var(--r-lg); padding: 24px 20px; text-align: center; cursor: pointer; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); display: flex; flex-direction: column; align-items: center; gap: 14px;">
               <div class="hub-card-icon-wrap"
                 style="width: 56px; height: 56px; border-radius: 50%; background: rgba(255, 37, 42, 0.05); display: flex; align-items: center; justify-content: center; overflow: hidden; border: 1px solid rgba(255, 37, 42, 0.15);">
                 <img src="/assets/chat_logo.png" alt="Crew Chat Logo" style="width: 40px; height: 40px; object-fit: contain;" />
               </div>
-              <h3 style="margin: 0; font-size: 1.15rem; font-weight: 700; color: #fff;">Crew Chat</h3>
+              <h3 style="margin: 0; font-size: 1.12rem; font-weight: 700; color: #fff;">Crew Chat</h3>
               <p style="color: var(--text-secondary); font-size: 0.82rem; line-height: 1.5; margin: 0; flex: 1;">
-                Ask questions, query statistical metrics, run quick data edits, and request tailored interactive visualizations in a conversational interface.
+                Ask questions, query statistical metrics, run quick data edits, and request tailored visualizations.
               </p>
               <button class="btn-primary btn-sm"
-                style="display: inline-flex; justify-content: center; align-items: center; text-align: center; pointer-events: none; width: 100%; padding: 8px 0; font-size: 0.8rem; font-weight: 700; background: var(--violet); color: #fff; border: none; transition: transform 0.2s;">Open Chat</button>
+                style="display: inline-flex; justify-content: center; align-items: center; pointer-events: none; width: 100%; padding: 8px 0; font-size: 0.8rem; font-weight: 700; background: var(--violet); color: #fff; border: none;">Open Chat</button>
             </div>
 
             <!-- Card 2: Crew's Analysis -->
             <div class="hub-card" id="btnEnterAgentic"
-              style="flex: 1; min-width: 240px; max-width: 320px; background: var(--bg-elevated); border: 1px solid var(--border-mid); border-radius: var(--r-lg); padding: 24px 20px; text-align: center; cursor: pointer; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); display: flex; flex-direction: column; align-items: center; gap: 16px;">
+              style="background: var(--bg-elevated); border: 1px solid var(--border-mid); border-radius: var(--r-lg); padding: 24px 20px; text-align: center; cursor: pointer; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); display: flex; flex-direction: column; align-items: center; gap: 14px;">
               <div class="hub-card-icon-wrap"
                 style="width: 56px; height: 56px; border-radius: 50%; background: rgba(255, 255, 255, 0.05); display: flex; align-items: center; justify-content: center; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.15);">
                 <img src="/assets/logo.png" alt="Crew's Analysis Logo" style="width: 40px; height: 40px; object-fit: contain;" />
               </div>
-              <h3 style="margin: 0; font-size: 1.15rem; font-weight: 700; color: #fff;">Crew's Analysis</h3>
+              <h3 style="margin: 0; font-size: 1.12rem; font-weight: 700; color: #fff;">Crew's Analysis</h3>
               <p style="color: var(--text-secondary); font-size: 0.82rem; line-height: 1.5; margin: 0; flex: 1;">
-                Trigger structured multi-agent pipelines to clean datasets, map schema relationships, generate McKinsey-style recommendations, and build dashboard suites.
+                Run the 5-stage BI orchestrator to profile data, model assumptions, and generate executive reports.
               </p>
               <button class="btn-primary btn-sm"
-                style="display: inline-flex; justify-content: center; align-items: center; text-align: center; pointer-events: none; width: 100%; padding: 8px 0; font-size: 0.8rem; font-weight: 700; background: #ffffff; color: #09090b !important; border: none; transition: transform 0.2s;">Open Agent</button>
+                style="display: inline-flex; justify-content: center; align-items: center; pointer-events: none; width: 100%; padding: 8px 0; font-size: 0.8rem; font-weight: 700; background: #ffffff; color: #09090b !important; border: none;">Open Agent</button>
             </div>
 
-            <!-- Card 3: Hex BI Studio & App -->
-            <div class="hub-card" id="btnEnterKingdom"
-              style="flex: 1; min-width: 240px; max-width: 320px; background: linear-gradient(135deg, rgba(124,58,237,0.16), rgba(6,182,212,0.08)); border: 1px solid rgba(167,139,250,0.45); border-radius: var(--r-lg); padding: 24px 20px; text-align: center; cursor: pointer; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); display: flex; flex-direction: column; align-items: center; gap: 16px;">
+            <!-- Card 3: Published BI App -->
+            <div class="hub-card" id="btnEnterApp"
+              style="background: var(--bg-elevated); border: 1px solid var(--border-mid); border-radius: var(--r-lg); padding: 24px 20px; text-align: center; cursor: pointer; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); display: flex; flex-direction: column; align-items: center; gap: 14px;">
               <div class="hub-card-icon-wrap"
-                style="width: 56px; height: 56px; border-radius: 50%; background: rgba(124, 58, 237, 0.18); display: flex; align-items: center; justify-content: center; border: 1px solid rgba(167, 139, 250, 0.4);">
-                <i data-lucide="layout-dashboard" style="width: 26px; height: 26px; color: #c084fc;"></i>
+                style="width: 56px; height: 56px; border-radius: 50%; background: rgba(124, 58, 237, 0.12); display: flex; align-items: center; justify-content: center; border: 1px solid rgba(167, 139, 250, 0.3);">
+                <i data-lucide="layout-dashboard" style="width: 26px; height: 26px; color: var(--violet-light);"></i>
               </div>
-              <h3 style="margin: 0; font-size: 1.15rem; font-weight: 700; color: #fff;">BI Studio &amp; App</h3>
+              <h3 style="margin: 0; font-size: 1.12rem; font-weight: 700; color: #fff;">Published BI App</h3>
               <p style="color: var(--text-secondary); font-size: 0.82rem; line-height: 1.5; margin: 0; flex: 1;">
-                Hex-style Reactive SQL/Python DAG Notebook, Context Studio semantic rules, Governed Threads &amp; Published BI App.
+                Executive KPI scorecards, live dimension &amp; date slicers, threshold alerts, and interactive Plotly charts.
               </p>
               <button class="btn-primary btn-sm"
-                style="display: inline-flex; justify-content: center; align-items: center; text-align: center; pointer-events: none; width: 100%; padding: 8px 0; font-size: 0.8rem; font-weight: 700; background: var(--violet); color: #fff; border: none;">Open BI Studio</button>
+                style="display: inline-flex; justify-content: center; align-items: center; pointer-events: none; width: 100%; padding: 8px 0; font-size: 0.8rem; font-weight: 700; background: var(--violet); color: #fff; border: none;">Open BI App</button>
+            </div>
+
+            <!-- Card 4: Notebook Studio (Reactive DAG) -->
+            <div class="hub-card" id="btnEnterNotebook"
+              style="background: var(--bg-elevated); border: 1px solid var(--border-mid); border-radius: var(--r-lg); padding: 24px 20px; text-align: center; cursor: pointer; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); display: flex; flex-direction: column; align-items: center; gap: 14px;">
+              <div class="hub-card-icon-wrap"
+                style="width: 56px; height: 56px; border-radius: 50%; background: rgba(6, 182, 212, 0.12); display: flex; align-items: center; justify-content: center; border: 1px solid rgba(6, 182, 212, 0.3);">
+                <i data-lucide="terminal" style="width: 26px; height: 26px; color: var(--cyan);"></i>
+              </div>
+              <h3 style="margin: 0; font-size: 1.12rem; font-weight: 700; color: #fff;">Notebook Studio (DAG)</h3>
+              <p style="color: var(--text-secondary); font-size: 0.82rem; line-height: 1.5; margin: 0; flex: 1;">
+                Reactive DuckDB SQL &amp; Pandas Python cells with automatic downstream dependency execution.
+              </p>
+              <button class="btn-primary btn-sm"
+                style="display: inline-flex; justify-content: center; align-items: center; pointer-events: none; width: 100%; padding: 8px 0; font-size: 0.8rem; font-weight: 700; background: var(--violet); color: #fff; border: none;">Open Notebook</button>
+            </div>
+
+            <!-- Card 5: Context Studio -->
+            <div class="hub-card" id="btnEnterContext"
+              style="background: var(--bg-elevated); border: 1px solid var(--border-mid); border-radius: var(--r-lg); padding: 24px 20px; text-align: center; cursor: pointer; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); display: flex; flex-direction: column; align-items: center; gap: 14px;">
+              <div class="hub-card-icon-wrap"
+                style="width: 56px; height: 56px; border-radius: 50%; background: rgba(16, 185, 129, 0.12); display: flex; align-items: center; justify-content: center; border: 1px solid rgba(16, 185, 129, 0.3);">
+                <i data-lucide="compass" style="width: 26px; height: 26px; color: var(--emerald);"></i>
+              </div>
+              <h3 style="margin: 0; font-size: 1.12rem; font-weight: 700; color: #fff;">Context Studio</h3>
+              <p style="color: var(--text-secondary); font-size: 0.82rem; line-height: 1.5; margin: 0; flex: 1;">
+                Manage multi-table CSV joins, primary KPIs, excluded identifiers, and workspace semantic rules.
+              </p>
+              <button class="btn-primary btn-sm"
+                style="display: inline-flex; justify-content: center; align-items: center; pointer-events: none; width: 100%; padding: 8px 0; font-size: 0.8rem; font-weight: 700; background: var(--violet); color: #fff; border: none;">Open Context</button>
+            </div>
+
+            <!-- Card 6: Governed Threads -->
+            <div class="hub-card" id="btnEnterThreads"
+              style="background: var(--bg-elevated); border: 1px solid var(--border-mid); border-radius: var(--r-lg); padding: 24px 20px; text-align: center; cursor: pointer; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); display: flex; flex-direction: column; align-items: center; gap: 14px;">
+              <div class="hub-card-icon-wrap"
+                style="width: 56px; height: 56px; border-radius: 50%; background: rgba(245, 158, 11, 0.12); display: flex; align-items: center; justify-content: center; border: 1px solid rgba(245, 158, 11, 0.3);">
+                <i data-lucide="sparkles" style="width: 26px; height: 26px; color: var(--amber);"></i>
+              </div>
+              <h3 style="margin: 0; font-size: 1.12rem; font-weight: 700; color: #fff;">Governed Threads</h3>
+              <p style="color: var(--text-secondary); font-size: 0.82rem; line-height: 1.5; margin: 0; flex: 1;">
+                Real-time tool-calling AI analyst that queries DuckDB, shows auditable SQL, and pins charts to your app.
+              </p>
+              <button class="btn-primary btn-sm"
+                style="display: inline-flex; justify-content: center; align-items: center; pointer-events: none; width: 100%; padding: 8px 0; font-size: 0.8rem; font-weight: 700; background: var(--violet); color: #fff; border: none;">Open Threads</button>
             </div>
           </div>
         </div>

@@ -3817,10 +3817,10 @@ async def download_project_csv(project_id: str):
 
 @app.get("/api/export-pptx")
 @app.get("/api/projects/{project_id}/export-pptx")
-async def export_project_pptx(project_id: Optional[str] = "new_project_tb_burden", theme: str = "dark"):
-    """Generates a 5-hour expert-crafted C-Suite PowerPoint slide deck from real LLM agent outputs."""
+async def export_project_pptx(project_id: Optional[str] = None, theme: str = "dark"):
+    """Generates a C-Suite PowerPoint slide deck from real project results."""
     if not project_id or project_id == "default":
-        project_id = "new_project_tb_burden"
+        raise HTTPException(status_code=400, detail="Valid project_id is required.")
         
     session_dir = get_safe_session_dir(project_id)
     results_path = session_dir / "results.json"
@@ -4246,10 +4246,10 @@ async def export_project_pptx(project_id: Optional[str] = "new_project_tb_burden
 # ---------------------------------------------------------------------------
 
 @app.get("/api/projects/{project_id}/export-pdf")
-async def export_project_pdf(project_id: Optional[str] = "new_project_tb_burden", theme: str = "dark"):
-    """Generates a McKinsey/BCG-style executive PDF report from real LLM agent outputs."""
+async def export_project_pdf(project_id: Optional[str] = None, theme: str = "dark"):
+    """Generates an executive PDF report from real project results."""
     if not project_id or project_id == "default":
-        project_id = "new_project_tb_burden"
+        raise HTTPException(status_code=400, detail="Valid project_id is required.")
 
     session_dir = get_safe_session_dir(project_id)
     results_path = session_dir / "results.json"

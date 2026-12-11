@@ -220,3 +220,31 @@ def test_kingdom_threads_stream_and_extra_table_upload():
         assert '"event": "result"' in body
         assert "East" in body
         assert "[DONE]" in body
+
+
+def test_threads_tool_calling_tools_execute_real_data():
+    import json
+    from agents.threads import _build_thread_tools
+
+    df = _sample_df()
+    model = build_semantic_model(df, project_goal="Grow revenue")
+    steps = []
+    captured = {}
+    tools = _build_thread_tools(
+        {"dataset": df},
+        model,
+        lambda s, d, e=None: steps.append(s),
+        captured,
+    )
+    tool_map = {t.name: t for t in tools}
+
+    schema_out = json.loads(tool_map["inspect_duckdb_tables"].func())
+    assert schema_out["dataset"]["rows"] == 6
+
+    ctx_out = json.loads(tool_map["read_context_studio"].func())
+    assert ctx_out["primary_kpi"] == "revenue"
+
+    sql_out = json.loads(tool_map["execute_duckdb_query"].func("SELECT region, SUM(revenue) AS rev FROM dataset GROUP BY 1"))
+    assert sql_out["rows"] == 3
+    assert "tool_run_sql" in steps
+    assert len(captured["df"]) == 3

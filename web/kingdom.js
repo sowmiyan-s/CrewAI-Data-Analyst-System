@@ -443,7 +443,6 @@
   }
 
   function initKingdom() {
-    const enterBtn = $('btnEnterKingdom');
     const areaKingdom = $('areaKingdom');
     const addCellBtn = $('kingdomAddCellBtn');
     const tableUploadInput = $('kingdomUploadTableInput');
@@ -452,11 +451,12 @@
       btn.addEventListener('click', () => switchKingdomSubtab(btn.dataset.ktab));
     });
 
-    const openKingdomWorkspace = () => {
+    const openKingdomWorkspace = (initialTab = 'app') => {
       const pid = getActiveProjectId();
       if (!pid) return;
       document.querySelectorAll('.section-area').forEach(a => a.classList.add('hidden'));
       if (areaKingdom) areaKingdom.classList.remove('hidden');
+      switchKingdomSubtab(initialTab);
       loadPublishedApp(pid);
       loadNotebookStudio(pid);
       loadContextStudio(pid);
@@ -464,7 +464,16 @@
       wireThreads(pid);
     };
 
-    if (enterBtn) enterBtn.addEventListener('click', openKingdomWorkspace);
+    const cardBindings = [
+      ['btnEnterApp', 'app'],
+      ['btnEnterNotebook', 'notebook'],
+      ['btnEnterContext', 'context'],
+      ['btnEnterThreads', 'threads'],
+    ];
+    cardBindings.forEach(([id, tab]) => {
+      const el = $(id);
+      if (el) el.addEventListener('click', () => openKingdomWorkspace(tab));
+    });
 
     if (tableUploadInput) {
       tableUploadInput.addEventListener('change', async (e) => {
