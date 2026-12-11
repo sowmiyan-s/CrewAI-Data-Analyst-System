@@ -182,3 +182,41 @@ def test_kingdom_multitable_join_date_slicer_and_alerts():
     joined = next(c for c in join_resp.json()["cells"] if c["name"] == "region_vs_target")
     assert joined["last_error"] is None
     assert joined["output_summary"]["rows"] == 2
+
+
+def test_kingdom_threads_stream_and_extra_table_upload():
+    client = TestClient(app)
+    pid = "test_kingdom_stream_3"
+    sdir = get_safe_session_dir(pid)
+    sdir.mkdir(parents=True, exist_ok=True)
+    for stale in ("semantic_model.json", "notebook.json", "threads_history.json", "extra_sales.csv"):
+        (sdir / stale).unlink(missing_ok=True)
+    _sample_df().to_csv(sdir / "cleaned.csv", index=False)
+
+    # 1. Upload extra CSV table
+    extra_csv = b"region,manager\nNorth,Alice\nSouth,Bob\nEast,Carol\n"
+    up_resp = client.post(
+        f"/api/projects/{pid}/tables",
+        files={"file": ("extra_sales.csv", extra_csv, "text/csv")},
+    )
+    assert up_resp.status_code == 200
+    assert up_resp.json()["table_name"] == "extra_sales"
+
+    tbls = client.get(f"/api/projects/{pid}/tables")
+    assert tbls.status_code == 200
+    names = [t["name"] for t in tbls.json()["tables"]]
+    assert "dataset" in names and "extra_sales" in names
+
+    # 2. Stream Threads response over SSE
+    with client.stream(
+        "POST",
+        f"/api/projects/{pid}/threads/stream",
+        json={"question": "Show revenue by region", "use_llm": False},
+    ) as stream_resp:
+        assert stream_resp.status_code == 200
+        body = "".join(stream_resp.iter_text())
+        assert "inspecting_schema" in body
+        assert "executing_sql" in body
+        assert '"event": "result"' in body
+        assert "East" in body
+        assert "[DONE]" in body

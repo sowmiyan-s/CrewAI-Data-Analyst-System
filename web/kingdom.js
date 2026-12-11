@@ -1,4 +1,4 @@
-// Crewlyze v2 — Hex-Class Dual-Mode Workspace (Notebook Studio, Published BI App, Context Studio, Threads)
+// Crewlyze v2 — Hex-Class Dual-Mode Workspace (Published BI App, Notebook DAG, Context Studio, Real-Time Threads)
 (function () {
   const $ = (id) => document.getElementById(id);
 
@@ -16,6 +16,21 @@
       .replace(/"/g, '&quot;');
   }
 
+  function renderMiniTable(rows, columns) {
+    if (!rows || !rows.length) return '';
+    const cols = (columns && columns.length) ? columns : Object.keys(rows[0] || {});
+    const head = cols.map(c => `<th style="padding:5px 8px; border-bottom:1px solid rgba(255,255,255,0.12); text-align:left; color:var(--text-secondary);">${esc(c)}</th>`).join('');
+    const body = rows.slice(0, 8).map(r => `<tr>${cols.map(c => `<td style="padding:5px 8px; border-bottom:1px solid rgba(255,255,255,0.05);">${esc(r[c])}</td>`).join('')}</tr>`).join('');
+    return `
+      <div style="overflow-x:auto; margin-top:8px; border:1px solid rgba(255,255,255,0.08); border-radius:6px;">
+        <table style="width:100%; border-collapse:collapse; font-size:0.75rem; color:#e4e4e7;">
+          <thead><tr>${head}</tr></thead>
+          <tbody>${body}</tbody>
+        </table>
+      </div>
+    `;
+  }
+
   function switchKingdomSubtab(tabName) {
     document.querySelectorAll('.kingdom-subtab-btn').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.ktab === tabName);
@@ -27,7 +42,6 @@
 
   async function loadPublishedApp(projectId) {
     const appKpis = $('kingdomAppKpis');
-    const appSlicers = $('kingdomAppSlicers');
     const appCharts = $('kingdomAppCharts');
     if (!appKpis || !appCharts) return;
 
@@ -42,14 +56,14 @@
 
   function renderAppPayload(data, projectId) {
     const appSlicers = $('kingdomAppSlicers');
+    const appAlerts = $('kingdomAppAlerts');
     const appKpis = $('kingdomAppKpis');
     const appCharts = $('kingdomAppCharts');
 
-    // 1. Slicers (Dropdown + Date Range)
     const inputs = data.inputs || [];
     if (appSlicers) {
       if (!inputs.length) {
-        appSlicers.innerHTML = '';
+        appSlicers.innerHTML = `<span style="font-size:0.74rem; color:var(--text-secondary);">${(data.rows_count ?? 0).toLocaleString()} active rows</span>`;
       } else {
         appSlicers.innerHTML = `
           <span style="font-size:0.75rem; font-weight:600; color:var(--text-secondary); text-transform:uppercase;">Slicers:</span>
@@ -82,27 +96,20 @@
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ values })
             });
-            if (r.ok) {
-              const sliced = await r.json();
-              renderAppPayload(sliced, projectId);
-            }
+            if (r.ok) renderAppPayload(await r.json(), projectId);
           });
         });
       }
     }
 
-    // 1b. Alerts Banner
-    const appAlerts = $('kingdomAppAlerts');
-    const alerts = data.alerts || [];
     if (appAlerts) {
-      appAlerts.innerHTML = alerts.map(a => `
+      appAlerts.innerHTML = (data.alerts || []).map(a => `
         <div style="padding:8px 12px; border-radius:8px; margin-bottom:6px; font-size:0.82rem; background:${a.severity === 'critical' ? 'rgba(239,68,68,0.12)' : 'rgba(245,158,11,0.12)'}; border:1px solid ${a.severity === 'critical' ? 'rgba(239,68,68,0.4)' : 'rgba(245,158,11,0.4)'}; color:#f4f4f5;">
           <strong style="text-transform:uppercase; font-size:0.72rem; margin-right:6px;">[${esc(a.severity)}]</strong>${esc(a.action)}
         </div>
       `).join('');
     }
 
-    // 2. KPI Cards
     const kpis = data.kpi_cards || [];
     if (appKpis) {
       appKpis.innerHTML = kpis.map(k => {
@@ -116,7 +123,6 @@
       }).join('');
     }
 
-    // 3. Interactive Charts
     const charts = data.charts || [];
     if (appCharts) {
       appCharts.innerHTML = '';
@@ -133,14 +139,13 @@
         `;
         appCharts.appendChild(card);
         if (window.Plotly && ch.fig_json) {
-          const layout = {
+          Plotly.newPlot(plotId, ch.fig_json.data || [], {
             ...(ch.fig_json.layout || {}),
             paper_bgcolor: 'transparent',
             plot_bgcolor: 'transparent',
             font: { color: '#d4d4d8', size: 11 },
             margin: { t: 24, r: 16, b: 44, l: 50 },
-          };
-          Plotly.newPlot(plotId, ch.fig_json.data || [], layout, { responsive: true, displayModeBar: false });
+          }, { responsive: true, displayModeBar: false });
         }
       });
     }
@@ -166,7 +171,7 @@
       const out = c.output_summary || {};
       let outPreview = '';
       if (out.type === 'dataframe') {
-        outPreview = `<div style="font-size:0.76rem; color:#34d399; margin-top:6px;">DataFrame: ${out.rows} rows × ${out.cols} cols (${esc((out.columns || []).join(', '))})</div>`;
+        outPreview = `<div style="font-size:0.76rem; color:#34d399; margin-top:6px;">DataFrame: ${out.rows} rows × ${out.cols} cols</div>${renderMiniTable(out.preview, out.columns)}`;
       } else if (out.type === 'kpi') {
         outPreview = `<div style="font-size:0.76rem; color:#c084fc; margin-top:6px;">KPI Output: ${esc(out.label)} = ${esc(out.value)}</div>`;
       } else if (out.type === 'chart') {
@@ -228,7 +233,27 @@
     });
   }
 
+  async function loadTablesExplorer(projectId) {
+    const tList = $('kingdomTablesList');
+    if (!tList) return;
+    const r = await fetch(`/api/projects/${encodeURIComponent(projectId)}/tables`);
+    if (!r.ok) return;
+    const data = await r.json();
+    tList.innerHTML = (data.tables || []).map(t => `
+      <div style="background:#09090b; border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:10px 12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong style="color:#38bdf8; font-size:0.84rem;">${esc(t.name)}</strong>
+          <span style="font-size:0.74rem; color:var(--text-secondary);">${t.rows.toLocaleString()} rows × ${t.cols} cols</span>
+        </div>
+        <div style="margin-top:6px; display:flex; gap:6px; flex-wrap:wrap;">
+          ${(t.columns || []).map(c => `<span style="font-size:0.7rem; background:rgba(255,255,255,0.05); padding:2px 7px; border-radius:4px; color:#d4d4d8;">${esc(c.name)} <em style="color:var(--text-secondary);">(${esc(c.dtype)})</em></span>`).join('')}
+        </div>
+      </div>
+    `).join('');
+  }
+
   async function loadContextStudio(projectId) {
+    await loadTablesExplorer(projectId);
     const el = $('kingdomContextEditor');
     if (!el) return;
     const r = await fetch(`/api/projects/${encodeURIComponent(projectId)}/context-studio`);
@@ -268,21 +293,108 @@
         if (res.ok && window.toast) window.toast('Context Studio saved.', 'success');
       };
     }
+
+    // Populate real schema-driven followup chips in Threads
+    const followupsEl = $('kingdomThreadFollowups');
+    if (followupsEl && metrics.length) {
+      const dims = Object.keys(model.column_roles || {}).filter(c => model.column_roles[c] === 'dimension' && !(model.excluded_identifiers || []).includes(c));
+      const kpi = model.primary_kpi || metrics[0];
+      const chips = [];
+      if (dims[0]) chips.push(`Break down ${kpi} by ${dims[0]}`);
+      if (model.time_column) chips.push(`Show ${kpi} trend over ${model.time_column}`);
+      if (metrics[1]) chips.push(`Compare ${kpi} and ${metrics[1]}`);
+      followupsEl.innerHTML = chips.map(q => `<button class="btn-ghost btn-xs kingdom-followup-chip" style="border:1px solid var(--border-mid); border-radius:999px; padding:4px 10px; font-size:0.75rem;">${esc(q)}</button>`).join('');
+      followupsEl.querySelectorAll('.kingdom-followup-chip').forEach(ch => {
+        ch.onclick = () => {
+          const inp = $('kingdomThreadInput');
+          if (inp) { inp.value = ch.textContent; $('kingdomThreadAskBtn')?.click(); }
+        };
+      });
+    }
+  }
+
+  function appendThreadCard(data, projectId, prepend = true) {
+    const out = $('kingdomThreadOutput');
+    if (!out) return;
+    const card = document.createElement('div');
+    const chartDivId = `threadPlot_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+    card.style.cssText = 'background:rgba(255,255,255,0.03); border:1px solid var(--border-low); border-radius:10px; padding:14px; margin-bottom:12px;';
+    card.innerHTML = `
+      <div style="font-weight:700; color:#fff; margin-bottom:6px;">Q: ${esc(data.question)}</div>
+      <div style="font-size:0.86rem; color:#e4e4e7; margin-bottom:8px;">${esc(data.answer)}</div>
+      <details style="margin-bottom:8px;">
+        <summary style="cursor:pointer; font-size:0.75rem; color:#38bdf8;">Auditable DuckDB SQL (${data.rows || 0} rows)</summary>
+        <pre style="background:#09090b; padding:8px; border-radius:6px; font-size:0.75rem; color:#38bdf8; overflow-x:auto; margin-top:6px;">${esc(data.sql)}</pre>
+      </details>
+      ${renderMiniTable(data.preview, data.columns)}
+      <div id="${chartDivId}" style="width:100%; height:260px; margin-top:8px;"></div>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; flex-wrap:wrap; gap:8px;">
+        <span style="font-size:0.74rem; color:var(--text-secondary);">Grounded in Context Studio (${(data.assumptions_applied || []).length} rules)</span>
+        <button class="btn-primary btn-xs kingdom-pin-btn">Pin to BI App</button>
+      </div>
+    `;
+    if (prepend) out.prepend(card);
+    else out.appendChild(card);
+
+    if (window.Plotly && data.chart && data.chart.fig_json && (data.chart.fig_json.data || []).length) {
+      Plotly.newPlot(chartDivId, data.chart.fig_json.data || [], {
+        ...(data.chart.fig_json.layout || {}),
+        paper_bgcolor: 'transparent',
+        plot_bgcolor: 'transparent',
+        font: { color: '#d4d4d8', size: 11 },
+        margin: { t: 28, r: 16, b: 40, l: 48 },
+      }, { responsive: true, displayModeBar: false });
+    } else {
+      const plotEl = $(chartDivId);
+      if (plotEl) plotEl.style.display = 'none';
+    }
+
+    const pinBtn = card.querySelector('.kingdom-pin-btn');
+    if (pinBtn && data.pin_cells) {
+      pinBtn.onclick = async () => {
+        const pr = await fetch(`/api/projects/${encodeURIComponent(projectId)}/threads/pin`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pin_cells: data.pin_cells })
+        });
+        if (pr.ok) {
+          pinBtn.textContent = 'Pinned!';
+          pinBtn.disabled = true;
+          loadPublishedApp(projectId);
+          loadNotebookStudio(projectId);
+        }
+      };
+    }
+  }
+
+  async function loadThreadsHistory(projectId) {
+    const out = $('kingdomThreadOutput');
+    if (!out) return;
+    out.innerHTML = '';
+    const r = await fetch(`/api/projects/${encodeURIComponent(projectId)}/threads`);
+    if (!r.ok) return;
+    const data = await r.json();
+    (data.threads || []).slice().reverse().forEach(item => appendThreadCard(item, projectId, false));
   }
 
   function wireThreads(projectId) {
     const askBtn = $('kingdomThreadAskBtn');
     const input = $('kingdomThreadInput');
-    const out = $('kingdomThreadOutput');
-    if (!askBtn || !input || !out) return;
+    const liveSteps = $('kingdomThreadLiveSteps');
+    if (!askBtn || !input) return;
 
-    askBtn.onclick = async () => {
+    const runQuery = async () => {
       const q = input.value.trim();
       if (!q) return;
       askBtn.disabled = true;
-      askBtn.textContent = 'Querying...';
+      askBtn.textContent = 'Thinking...';
+      if (liveSteps) {
+        liveSteps.classList.remove('hidden');
+        liveSteps.innerHTML = '<div>Connecting to real-time Threads agent...</div>';
+      }
+
       try {
-        const resp = await fetch(`/api/projects/${encodeURIComponent(projectId)}/threads`, {
+        const resp = await fetch(`/api/projects/${encodeURIComponent(projectId)}/threads/stream`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -293,58 +405,48 @@
             api_key: $('apiKey')?.value
           })
         });
-        const data = await resp.json();
-        const card = document.createElement('div');
-        const chartDivId = `threadPlot_${Date.now()}`;
-        card.style.cssText = 'background:rgba(255,255,255,0.03); border:1px solid var(--border-low); border-radius:10px; padding:14px; margin-bottom:12px;';
-        card.innerHTML = `
-          <div style="font-weight:700; color:#fff; margin-bottom:6px;">Q: ${esc(data.question)}</div>
-          <div style="font-size:0.86rem; color:#e4e4e7; margin-bottom:8px;">${esc(data.answer)}</div>
-          <pre style="background:#09090b; padding:8px; border-radius:6px; font-size:0.75rem; color:#38bdf8; overflow-x:auto;">${esc(data.sql)}</pre>
-          <div id="${chartDivId}" style="width:100%; height:260px; margin-top:8px;"></div>
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px;">
-            <span style="font-size:0.74rem; color:var(--text-secondary);">${data.rows || 0} rows returned</span>
-            <button class="btn-primary btn-xs kingdom-pin-btn">Pin to BI App</button>
-          </div>
-        `;
-        out.prepend(card);
-        if (window.Plotly && data.chart && data.chart.fig_json) {
-          Plotly.newPlot(chartDivId, data.chart.fig_json.data || [], {
-            ...(data.chart.fig_json.layout || {}),
-            paper_bgcolor: 'transparent',
-            plot_bgcolor: 'transparent',
-            font: { color: '#d4d4d8', size: 11 },
-            margin: { t: 28, r: 16, b: 40, l: 48 },
-          }, { responsive: true, displayModeBar: false });
-        }
-        const pinBtn = card.querySelector('.kingdom-pin-btn');
-        if (pinBtn && data.pin_cells) {
-          pinBtn.onclick = async () => {
-            const pr = await fetch(`/api/projects/${encodeURIComponent(projectId)}/threads/pin`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ pin_cells: data.pin_cells })
-            });
-            if (pr.ok) {
-              pinBtn.textContent = 'Pinned!';
-              pinBtn.disabled = true;
-              loadPublishedApp(projectId);
-              loadNotebookStudio(projectId);
-            }
-          };
+
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const parts = buffer.split('\n\n');
+          buffer = parts.pop() || '';
+          for (const part of parts) {
+            const line = part.trim();
+            if (!line.startsWith('data:')) continue;
+            const payload = line.slice(5).trim();
+            if (payload === '[DONE]') continue;
+            try {
+              const evt = JSON.parse(payload);
+              if (evt.event === 'step' && liveSteps) {
+                liveSteps.innerHTML += `<div style="margin-top:4px;">✓ <strong>${esc(evt.step)}</strong>: ${esc(evt.detail)}</div>`;
+              } else if (evt.event === 'result' && evt.data) {
+                appendThreadCard(evt.data, projectId, true);
+              }
+            } catch (_) {}
+          }
         }
         input.value = '';
       } finally {
         askBtn.disabled = false;
         askBtn.textContent = 'Ask Thread';
+        if (liveSteps) setTimeout(() => liveSteps.classList.add('hidden'), 1500);
       }
     };
+
+    askBtn.onclick = runQuery;
+    input.onkeydown = (e) => { if (e.key === 'Enter') runQuery(); };
   }
 
   function initKingdom() {
     const enterBtn = $('btnEnterKingdom');
     const areaKingdom = $('areaKingdom');
     const addCellBtn = $('kingdomAddCellBtn');
+    const tableUploadInput = $('kingdomUploadTableInput');
 
     document.querySelectorAll('.kingdom-subtab-btn').forEach(btn => {
       btn.addEventListener('click', () => switchKingdomSubtab(btn.dataset.ktab));
@@ -358,10 +460,27 @@
       loadPublishedApp(pid);
       loadNotebookStudio(pid);
       loadContextStudio(pid);
+      loadThreadsHistory(pid);
       wireThreads(pid);
     };
 
     if (enterBtn) enterBtn.addEventListener('click', openKingdomWorkspace);
+
+    if (tableUploadInput) {
+      tableUploadInput.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        const pid = getActiveProjectId();
+        if (!file || !pid) return;
+        const fd = new FormData();
+        fd.append('file', file);
+        const r = await fetch(`/api/projects/${encodeURIComponent(pid)}/tables`, { method: 'POST', body: fd });
+        if (r.ok) {
+          await loadTablesExplorer(pid);
+          if (window.toast) window.toast(`Table '${file.name}' added for DuckDB JOINs.`, 'success');
+        }
+        tableUploadInput.value = '';
+      });
+    }
 
     const backBtn = $('kingdomBackToHubBtn');
     if (backBtn) {

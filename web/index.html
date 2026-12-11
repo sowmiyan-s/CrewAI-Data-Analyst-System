@@ -670,14 +670,26 @@
         </div>
 
         <div id="kingdomPanel-context" class="kingdom-subpanel hidden">
+          <div style="background:rgba(255,255,255,0.02); border:1px solid var(--border-low); border-radius:10px; padding:16px; margin-bottom:14px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+              <h4 style="margin:0; font-size:0.92rem; color:#fff;">Project DuckDB Tables (Multi-Table Joins)</h4>
+              <label class="btn-secondary btn-xs" style="cursor:pointer; padding:5px 10px; font-size:0.76rem;">
+                + Add CSV Table
+                <input id="kingdomUploadTableInput" type="file" accept=".csv" style="display:none;" />
+              </label>
+            </div>
+            <div id="kingdomTablesList" style="display:flex; flex-direction:column; gap:8px;"></div>
+          </div>
           <div id="kingdomContextEditor" style="background:rgba(255,255,255,0.02); border:1px solid var(--border-low); border-radius:10px; padding:16px;"></div>
         </div>
 
         <div id="kingdomPanel-threads" class="kingdom-subpanel hidden">
+          <div id="kingdomThreadFollowups" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;"></div>
           <div style="display:flex; gap:8px; margin-bottom:14px;">
-            <input id="kingdomThreadInput" type="text" placeholder="Ask a governed question (e.g., What drives revenue by region?)..." style="flex:1; background:#09090b; color:#fff; border:1px solid var(--border-mid); border-radius:8px; padding:10px 14px;" />
+            <input id="kingdomThreadInput" type="text" placeholder="Ask a question about your live data..." style="flex:1; background:#09090b; color:#fff; border:1px solid var(--border-mid); border-radius:8px; padding:10px 14px;" />
             <button id="kingdomThreadAskBtn" class="btn-primary btn-sm">Ask Thread</button>
           </div>
+          <div id="kingdomThreadLiveSteps" class="hidden" style="background:rgba(124,58,237,0.08); border:1px solid rgba(167,139,250,0.3); border-radius:8px; padding:10px 14px; margin-bottom:12px; font-size:0.8rem; color:#e4e4e7;"></div>
           <div id="kingdomThreadOutput"></div>
         </div>
       </div>

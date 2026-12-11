@@ -4,10 +4,11 @@
 
 from __future__ import annotations
 
+import re
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 
 from api.shared import (
     get_session_paths,
@@ -17,8 +18,58 @@ from api.shared import (
     load_session_tables,
 )
 from engine.dag import Cell
+from tools.dataset_tools import auto_coerce_types, read_csv_robust
 
 router = APIRouter(tags=["notebook"])
+
+
+@router.get("/api/projects/{project_id}/tables")
+async def list_project_tables(project_id: str):
+    """List all DuckDB-accessible tables (dataset + extra uploaded CSVs) and their schemas."""
+    session_dir, _ = get_session_paths(project_id)
+    df = load_session_dataframe(session_dir)
+    tables = load_session_tables(session_dir, df)
+    return {
+        "tables": [
+            {
+                "name": name,
+                "rows": int(len(tdf)),
+                "cols": int(len(tdf.columns)),
+                "columns": [{"name": str(c), "dtype": str(tdf[c].dtype)} for c in tdf.columns],
+            }
+            for name, tdf in tables.items()
+        ]
+    }
+
+
+@router.post("/api/projects/{project_id}/tables")
+async def upload_extra_table(project_id: str, file: UploadFile = File(...)):
+    """Upload an additional CSV table into the project for multi-table SQL JOINs."""
+    session_dir, _ = get_session_paths(project_id)
+    if not session_dir.exists():
+        raise HTTPException(status_code=404, detail="Project session not found.")
+
+    raw_name = (file.filename or "extra_table.csv").rsplit(".", 1)[0]
+    safe_stem = re.sub(r"[^a-zA-Z0-9_]", "_", raw_name).strip("_") or "extra_table"
+    if safe_stem in ("original", "original_upload", "cleaned", "dataset"):
+        safe_stem = f"{safe_stem}_extra"
+
+    target_path = session_dir / f"{safe_stem}.csv"
+    contents = await file.read()
+    if len(contents) > 50 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Table exceeds 50 MB limit.")
+    target_path.write_bytes(contents)
+
+    df_extra = read_csv_robust(str(target_path))
+    df_extra, _ = auto_coerce_types(df_extra)
+    df_extra.to_csv(target_path, index=False)
+
+    return {
+        "table_name": safe_stem,
+        "rows": int(len(df_extra)),
+        "cols": int(len(df_extra.columns)),
+        "columns": [str(c) for c in df_extra.columns],
+    }
 
 
 @router.get("/api/projects/{project_id}/notebook")

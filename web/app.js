@@ -1931,6 +1931,19 @@ let preChatSidebarCollapsed = false;
 function switchSection(sec) {
   localStorage.setItem('crewlyze_active_section', sec);
   const resultsScreen = document.getElementById('resultsScreen');
+  const areaKingdom = document.getElementById('areaKingdom');
+  const sectionHub = document.getElementById('sectionHub');
+  if (areaKingdom) areaKingdom.classList.add('hidden');
+  if (sectionHub) sectionHub.classList.add('hidden');
+
+  if (sec === 'hub') {
+    if (els.areaChat) els.areaChat.classList.add('hidden');
+    if (els.areaAgentic) els.areaAgentic.classList.add('hidden');
+    if (sectionHub) sectionHub.classList.remove('hidden');
+    if (resultsScreen) resultsScreen.classList.remove('ai-chat-mode');
+    return;
+  }
+
   if (sec === 'chat') {
     els.btnSectionChat.classList.add('active');
     els.btnSectionAgentic.classList.remove('active');
