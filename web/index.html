@@ -614,7 +614,63 @@
               <button class="btn-primary btn-sm"
                 style="display: inline-flex; justify-content: center; align-items: center; text-align: center; pointer-events: none; width: 100%; padding: 8px 0; font-size: 0.8rem; font-weight: 700; background: #ffffff; color: #09090b !important; border: none; transition: transform 0.2s;">Open Agent</button>
             </div>
+
+            <!-- Card 3: Hex BI Studio & App -->
+            <div class="hub-card" id="btnEnterKingdom"
+              style="flex: 1; min-width: 240px; max-width: 320px; background: linear-gradient(135deg, rgba(124,58,237,0.16), rgba(6,182,212,0.08)); border: 1px solid rgba(167,139,250,0.45); border-radius: var(--r-lg); padding: 24px 20px; text-align: center; cursor: pointer; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); display: flex; flex-direction: column; align-items: center; gap: 16px;">
+              <div class="hub-card-icon-wrap"
+                style="width: 56px; height: 56px; border-radius: 50%; background: rgba(124, 58, 237, 0.18); display: flex; align-items: center; justify-content: center; border: 1px solid rgba(167, 139, 250, 0.4);">
+                <i data-lucide="layout-dashboard" style="width: 26px; height: 26px; color: #c084fc;"></i>
+              </div>
+              <h3 style="margin: 0; font-size: 1.15rem; font-weight: 700; color: #fff;">BI Studio &amp; App</h3>
+              <p style="color: var(--text-secondary); font-size: 0.82rem; line-height: 1.5; margin: 0; flex: 1;">
+                Hex-style Reactive SQL/Python DAG Notebook, Context Studio semantic rules, Governed Threads &amp; Published BI App.
+              </p>
+              <button class="btn-primary btn-sm"
+                style="display: inline-flex; justify-content: center; align-items: center; text-align: center; pointer-events: none; width: 100%; padding: 8px 0; font-size: 0.8rem; font-weight: 700; background: var(--violet); color: #fff; border: none;">Open BI Studio</button>
+            </div>
           </div>
+        </div>
+      </div>
+
+      <!-- ───────────────── SECTION 0.5: HEX BI STUDIO & APP ───────────────── -->
+      <div id="areaKingdom" class="section-area hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="tab-btn kingdom-subtab-btn active" data-ktab="app">📊 Published BI App</button>
+            <button class="tab-btn kingdom-subtab-btn" data-ktab="notebook">🧪 Notebook Studio (DAG)</button>
+            <button class="tab-btn kingdom-subtab-btn" data-ktab="context">🧭 Context Studio</button>
+            <button class="tab-btn kingdom-subtab-btn" data-ktab="threads">💬 Governed Threads</button>
+          </div>
+        </div>
+
+        <div id="kingdomPanel-app" class="kingdom-subpanel">
+          <div id="kingdomAppSlicers" style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:14px;"></div>
+          <div id="kingdomAppKpis" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px; margin-bottom:16px;"></div>
+          <div id="kingdomAppCharts" class="charts-grid"></div>
+        </div>
+
+        <div id="kingdomPanel-notebook" class="kingdom-subpanel hidden">
+          <div style="display:flex; gap:8px; align-items:center; margin-bottom:14px;">
+            <select id="kingdomNewCellType" style="background:#09090b; color:#fff; border:1px solid var(--border-mid); border-radius:6px; padding:6px 10px; font-size:0.8rem;">
+              <option value="sql">SQL Cell (DuckDB)</option>
+              <option value="python">Python Cell (Pandas)</option>
+            </select>
+            <button id="kingdomAddCellBtn" class="btn-primary btn-sm">+ Add Cell</button>
+          </div>
+          <div id="kingdomCellsList"></div>
+        </div>
+
+        <div id="kingdomPanel-context" class="kingdom-subpanel hidden">
+          <div id="kingdomContextEditor" style="background:rgba(255,255,255,0.02); border:1px solid var(--border-low); border-radius:10px; padding:16px;"></div>
+        </div>
+
+        <div id="kingdomPanel-threads" class="kingdom-subpanel hidden">
+          <div style="display:flex; gap:8px; margin-bottom:14px;">
+            <input id="kingdomThreadInput" type="text" placeholder="Ask a governed question (e.g., What drives revenue by region?)..." style="flex:1; background:#09090b; color:#fff; border:1px solid var(--border-mid); border-radius:8px; padding:10px 14px;" />
+            <button id="kingdomThreadAskBtn" class="btn-primary btn-sm">Ask Thread</button>
+          </div>
+          <div id="kingdomThreadOutput"></div>
         </div>
       </div>
 
@@ -2132,6 +2188,7 @@
   <div id="toastContainer" class="toast-container"></div>
 
   <script src="/app.js"></script>
+  <script src="/kingdom.js"></script>
 </body>
 
 </html>

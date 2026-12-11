@@ -265,10 +265,20 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="Crewlyze API",
-    description="Autonomous Multi-Agent Business Intelligence and Data Engineering Platform",
-    version="1.2.3",
+    description="Open-Source Hex-Class Reactive BI, Context Studio & Threads Platform",
+    version="2.0.0",
     lifespan=lifespan
 )
+
+from api.notebook import router as notebook_router
+from api.context_studio import router as context_studio_router
+from api.threads import router as threads_router
+from api.apps import router as apps_router
+
+app.include_router(notebook_router)
+app.include_router(context_studio_router)
+app.include_router(threads_router)
+app.include_router(apps_router)
 
 # Enable CORS for local development flexibility
 app.add_middleware(
